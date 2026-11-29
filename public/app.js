@@ -6,6 +6,7 @@ let targetSeat = null;
 let replacing = false;
 let toastTimer = null;
 let shownExchange = -1;
+let healFor = null;
 let diceTimer = null;
 
 const $ = (id) => document.getElementById(id);
@@ -169,9 +170,10 @@ function render() {
         act({ t: 'CHOOSE_LANDSCAPE', cardId: el.dataset.card });
         return;
       }
-      if (selected && entry.landscape) {
-        const held = self.hand.find((c) => c.id === selected);
-        if (held) { act({ t: 'HEAL', cardId: selected, targetId: el.dataset.card }); return; }
+      if (entry.landscape && view.battle && !view.pending) {
+        healFor = healFor === el.dataset.card ? null : el.dataset.card;
+        render();
+        return;
       }
       if (view.pending?.type === 'brace' && pendingMine() && selected && self.table.length >= 4) {
         act({ t: 'BRACE', cardId: selected, replaceId: el.dataset.card });
@@ -225,6 +227,14 @@ function render() {
   if (pendingMine() && (view.pending.type === 'take' || view.pending.type === 'bossTake')) {
     buttons.push('<button id="skipTake">Skip taking a card</button>');
   }
+  if (healFor && view.battle) {
+    const target = self.table.find((t) => t.card.id === healFor);
+    const options = target ? self.hand.filter((c) => c.suit && c.suit === target.card.suit) : [];
+    buttons.push('<button id="healCancel">Cancel heal</button>');
+    for (const c of options) {
+      buttons.push(`<button data-heal="${c.id}">Heal with ${c.rank}${SUIT[c.suit]}</button>`);
+    }
+  }
   if (pendingMine() && view.pending.type === 'brace') {
     buttons.push(`<button id="bracePlace" ${!placeable || self.table.length >= 4 ? 'disabled' : ''}>Place from hand</button>`);
     buttons.push('<button id="braceDone">Done</button>');
@@ -242,9 +252,8 @@ function render() {
     buttons.push(`<button id="join" ${!view.battle || fighting || self.hand.length < 2 ? 'disabled' : ''}>Join battle</button>`);
   }
 
-  if (!view.pending && myTurn() && fighting) {
-    if (foes.length > 1) buttons.push(targetSelect(foes));
-    buttons.push('<button id="exchange">Fight (exchange)</button>');
+  if (!view.pending && myTurn() && fighting && foes.length > 1) {
+    buttons.push(targetSelect(foes));
   }
 
   $('actions').innerHTML = buttons.join(' ');
@@ -265,18 +274,24 @@ function render() {
     if (target != null) act({ t: 'CHALLENGE_PLAYER', cardId: selected, target });
   };
   if ($('join')) $('join').onclick = () => act({ t: 'JOIN_BATTLE', cardIds: [self.hand[0].id, self.hand[1].id] });
-  if ($('exchange')) $('exchange').onclick = () => {
-    const target = foes.includes(targetSeat) ? targetSeat : foes[0];
-    act({ t: 'EXCHANGE', target });
-  };
   if ($('reviveYes')) $('reviveYes').onclick = () => act({ t: 'REVIVE', yes: true });
   if ($('reviveNo')) $('reviveNo').onclick = () => act({ t: 'REVIVE', yes: false });
   if ($('skipTake')) $('skipTake').onclick = () => act({ t: 'TAKE', cardId: null });
   if ($('bracePlace')) $('bracePlace').onclick = () => act({ t: 'BRACE', cardId: selected });
   if ($('braceDone')) $('braceDone').onclick = () => act({ t: 'DONE_BRACING' });
+  if ($('healCancel')) $('healCancel').onclick = () => { healFor = null; render(); };
+  $('actions').querySelectorAll('[data-heal]').forEach((b) => {
+    b.onclick = () => {
+      act({ t: 'HEAL', cardId: b.dataset.heal, targetId: healFor });
+      healFor = null;
+    };
+  });
 
   // ---- prompts ----
   const prompts = [];
+  if (healFor) {
+    prompts.push('Choose a hand card to heal it with.');
+  }
   if (view.pending && pendingMine()) {
     const p = view.pending;
     if (p.type === 'landscape') prompts.push(`Pick ${p.count} of your cards to turn landscape.`);
@@ -291,7 +306,7 @@ function render() {
   } else if (replacing) {
     prompts.push('Click one of your table cards to replace it.');
   } else if (myTurn() && fighting) {
-    prompts.push('Fight, or heal: green-outlined cards can be healed with your hand.');
+    prompts.push('Rolling… click a green card to heal it.');
   } else if (myTurn()) {
     const blocked = !view.battle && held && others().filter((p) => !p.eliminated).length > 0 && aliveOthers.length === 0;
     prompts.push(blocked
@@ -300,53 +315,92 @@ function render() {
   }
   $('prompt').innerHTML = prompts.map((p) => `<span class="pill">${p}</span>`).join(' ');
 
-  renderDice();
-  $('log').textContent = view.log.join('\n');
+  renderRolls();
+  maybeAutoRoll();
+  $('log').innerHTML = view.log.map((line) => {
+    const text = line.replace(/seat (\d+)/g, (_, n) => esc(nameOf(Number(n))));
+    const cls = /defeated|eliminated/.test(line) ? 'logLine bad'
+      : /revives|wins/.test(line) ? 'logLine good' : 'logLine';
+    return `<div class="${cls}">${text}</div>`;
+  }).join('');
   $('log').scrollTop = $('log').scrollHeight;
 }
 
-function diceBox(label, d1, d2, suits, state) {
-  const cls = state === 'win' ? 'diceBox win' : state === 'lose' ? 'diceBox lose' : 'diceBox';
-  const suitTxt = !suits || suits.length === 0 ? 'no activation' : suits.map((x) => SUIT[x]).join(' ');
+function sideLabel(ex, side) {
+  const seat = side === 'a' ? ex.aSeat : ex.bSeat;
+  if (seat === 'boss') return 'Resource enemy';
+  return seat === view.seat ? 'You' : nameOf(seat);
+}
+
+function rollSide(label, d1, d2, suits, state) {
+  const cls = state === 'win' ? 'rollSide win' : state === 'lose' ? 'rollSide lose' : 'rollSide';
+  const suitTxt = !suits || !suits.length ? '—' : suits.map((x) => SUIT[x]).join(' ');
   return `<div class="${cls}">
-    <div class="diceLabel">${esc(label)}</div>
-    <div class="diceRow"><span class="die">${DIE[d1]}</span><span class="die">${DIE[d2]}</span></div>
-    <div class="diceSum">${d1 + d2} · ${suitTxt}</div>
+    <div class="who">${esc(label)}</div>
+    <div class="dice">${DIE[d1]}${DIE[d2]}</div>
+    <div class="num">${d1 + d2} · ${suitTxt}</div>
   </div>`;
 }
 
-function renderDice() {
-  const ex = view?.lastExchange;
+function renderRolls() {
+  const history = view.exchanges ?? [];
   const section = $('diceSection');
-  if (!ex) { section.style.display = 'none'; return; }
+  if (!history.length) { section.style.display = 'none'; return; }
   section.style.display = 'block';
-  if (ex.id === shownExchange) return;
+
+  $('rollHistory').innerHTML = [...history].reverse().map((h) => {
+    const a = `${esc(sideLabel(h, 'a'))} ${h.aDice[0]}+${h.aDice[1]}=${h.aDice[0] + h.aDice[1]}`;
+    const b = `${esc(sideLabel(h, 'b'))} ${h.bDice[0]}+${h.bDice[1]}=${h.bDice[0] + h.bDice[1]}`;
+    const res = h.outcome === 'a' ? `${esc(sideLabel(h, 'a'))} hits`
+      : h.outcome === 'b' ? `${esc(sideLabel(h, 'b'))} hits`
+      : 'no effect';
+    return `<div>${a} · ${b} → ${res}</div>`;
+  }).join('');
+
+  const ex = view.lastExchange;
+  if (!ex || ex.id === shownExchange) return;
   shownExchange = ex.id;
 
-  const labelA = ex.aSeat === view.seat ? 'You' : nameOf(ex.aSeat);
-  const labelB = ex.bSeat === 'boss' ? 'Resource enemy'
-    : ex.bSeat === view.seat ? 'You' : nameOf(ex.bSeat);
-
+  const labelA = sideLabel(ex, 'a');
+  const labelB = sideLabel(ex, 'b');
   clearInterval(diceTimer);
   let frame = 0;
   $('diceOutcome').textContent = 'rolling…';
   diceTimer = setInterval(() => {
     frame += 1;
     if (frame < 11) {
-      $('dicePanel').innerHTML =
-        diceBox(labelA, rnd(), rnd(), null) + diceBox(labelB, rnd(), rnd(), null);
+      $('rollBox').innerHTML = rollSide(labelA, rnd(), rnd(), null) +
+        '<div class="rollVs">vs</div>' + rollSide(labelB, rnd(), rnd(), null);
       return;
     }
     clearInterval(diceTimer);
     const aState = ex.outcome === 'a' ? 'win' : ex.outcome === 'draw' ? '' : 'lose';
     const bState = ex.outcome === 'b' ? 'win' : ex.outcome === 'draw' ? '' : 'lose';
-    $('dicePanel').innerHTML =
-      diceBox(labelA, ex.aDice[0], ex.aDice[1], ex.aSuits, aState) +
-      diceBox(labelB, ex.bDice[0], ex.bDice[1], ex.bSuits, bState);
+    $('rollBox').innerHTML = rollSide(labelA, ex.aDice[0], ex.aDice[1], ex.aSuits, aState) +
+      '<div class="rollVs">vs</div>' +
+      rollSide(labelB, ex.bDice[0], ex.bDice[1], ex.bSuits, bState);
     $('diceOutcome').textContent = ex.outcome === 'draw'
       ? 'No winner — the battle continues.'
       : `${ex.outcome === 'a' ? labelA : labelB} lands the hit.`;
   }, 55);
+}
+
+/* Battle turns roll themselves: no Fight button. If nothing happens the
+ * second exchange follows, so both rolls land in the history. */
+let autoTimer = null;
+function maybeAutoRoll() {
+  if (autoTimer) return;
+  if (!view || view.pending || view.phase !== 'battle') return;
+  if (!inBattle() || !myTurn()) return;
+  autoTimer = setTimeout(() => {
+    autoTimer = null;
+    if (!view || view.pending || view.phase !== 'battle') return;
+    if (!inBattle() || !myTurn()) return;
+    const foes = view.battle.participants.filter((s) => s !== view.seat);
+    if (!foes.length) return;
+    const target = foes.includes(targetSeat) ? targetSeat : foes[0];
+    act({ t: 'EXCHANGE', target });
+  }, 1400);
 }
 
 fetch('/version')
@@ -360,7 +414,7 @@ socket.on('connect', async () => {
     if (res?.ok) { view = res.state ?? view; render(); }
   }
 });
-socket.on('state', (v) => { view = v; selected = null; replacing = false; render(); });
+socket.on('state', (v) => { view = v; selected = null; replacing = false; healFor = null; render(); });
 
 $('playerName').value = sessionStorage.getItem('qb-name') ?? '';
 

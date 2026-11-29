@@ -75,13 +75,22 @@
   .lobby { max-width: 520px; margin: 60px auto; }
   .pill { border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; font-size: 11px; color: var(--muted); background: rgba(0,0,0,.15); }
   .pill.turn { border-color: var(--good); color: var(--good); }
-  .diceBox { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: #12171c; }
-  .diceBox.win { border-color: var(--good); }
-  .diceBox.lose { border-color: #3a2a2a; }
-  .diceLabel { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
-  .diceRow { display: flex; gap: 6px; }
-  .die { font-size: 40px; line-height: 1; }
-  .diceSum { font-size: 12px; color: var(--muted); }
+  .rollBox { display: flex; align-items: stretch; gap: 6px; border: 1px solid var(--line); border-radius: 10px;
+             padding: 8px; background: #12171c; }
+  .rollSide { flex: 1; text-align: center; border-radius: 8px; padding: 4px; }
+  .rollSide.win { background: rgba(63,185,80,.12); border: 1px solid var(--good); }
+  .rollSide.lose { opacity: .55; }
+  .rollSide .who { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted);
+                   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rollSide .dice { font-size: 34px; line-height: 1.05; }
+  .rollSide .num { font-size: 11px; color: var(--muted); }
+  .rollVs { align-self: center; font-size: 11px; color: var(--muted); }
+  .rollHistory { margin-top: 8px; font-family: ui-monospace, monospace; font-size: 10.5px; color: var(--muted);
+                 max-height: 120px; overflow: auto; }
+  .rollHistory div { padding: 1px 0; border-bottom: 1px solid rgba(255,255,255,.04); }
+  .logLine { padding: 1px 0; }
+  .logLine.bad { color: #ff9b95; }
+  .logLine.good { color: #7ee2a8; }
   .handBar { margin: 8px 6px 0; }
   .handBar .card { width: 64px; height: 90px; }
   @media (max-width: 900px) {
@@ -149,9 +158,10 @@
       <div class="log" id="log"></div>
     </section>
     <section id="diceSection" style="display:none">
-      <h2>Last exchange</h2>
-      <div class="row" id="dicePanel" style="gap:12px"></div>
-      <div class="pill" id="diceOutcome" style="margin-top:8px"></div>
+      <h2>Rolls</h2>
+      <div id="rollBox"></div>
+      <div class="pill" id="diceOutcome" style="margin-top:6px"></div>
+      <div class="rollHistory" id="rollHistory"></div>
     </section>
     <section>
       <h2>Actions</h2>

@@ -55,6 +55,7 @@ export interface GameState {
   log: string[];
   exchangeSeq: number;
   lastExchange: ExchangeRecord | null;
+  exchangeHistory: ExchangeRecord[];
 }
 
 const OTHER_SUITS: readonly Suit[] = ['H', 'D', 'C'] as const;
@@ -114,5 +115,6 @@ export function createGame(seed: string | number, playerCount: number): GameStat
     log: [],
     exchangeSeq: 0,
     lastExchange: null,
+    exchangeHistory: [],
   };
 }

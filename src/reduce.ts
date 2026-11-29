@@ -256,14 +256,13 @@ function doExchange(s: GameState, actor: number, target: number): void {
     outcome: out.kind === 'draw' ? 'draw' : out.winner,
     reason: out.kind === 'draw' ? out.reason : out.reason,
   };
-  s.log.push(`exchange ${actor}(${ra[0]}+${ra[1]}=${total(ra)}) vs ${target}(${rb[0]}+${rb[1]}=${total(rb)}): ${JSON.stringify(out)}`);
+  s.exchangeHistory.push(s.lastExchange);
+  if (s.exchangeHistory.length > 50) s.exchangeHistory.shift();
 
   if (out.kind === 'hit') {
     const loser = out.winner === 'a' ? target : actor;
     const by = out.winner === 'a' ? actor : target;
     queue(s, { type: 'landscape', seat: loser, count: 1, by });
-  } else {
-    s.log.push(`exchange drawn (${out.reason})`);
   }
 
   s.exchangesLeft -= 1;
@@ -419,7 +418,8 @@ function bossFight(s: GameState, player: Player): void {
       outcome: out.kind === 'draw' ? 'draw' : out.winner,
       reason: out.kind === 'draw' ? out.reason : out.reason,
     };
-    s.log.push(`boss exchange: ${JSON.stringify(out)}`);
+    s.exchangeHistory.push(s.lastExchange);
+    if (s.exchangeHistory.length > 50) s.exchangeHistory.shift();
     if (out.kind === 'draw') continue;
     if (out.winner === 'a') {
       queue(s, { type: 'bossTake', seat: player.seat });

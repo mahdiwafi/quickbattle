@@ -363,3 +363,17 @@ test('only the pending owner can resolve a decision, and only the turn player ca
   assert.doesNotThrow(() => reduce(challenged, { t: 'DONE_BRACING' }, 1));
   assert.throws(() => reduce(g, { t: 'DRAW' }, 1), /not your turn/);
 });
+
+test('exchanges accumulate in a history for the table log', () => {
+  const g = createGame('history', 2);
+  hand(g.players[0], ['S2', 'H3']);
+  let s = play(g, { t: 'CHALLENGE_PLAYER', cardId: 'S2', target: 1 });
+  s = play(s, { t: 'DONE_BRACING' });
+  table(s.players[0], ['H9', 'D3']);
+  table(s.players[1], ['S7', 'C4']);
+  forceDice(s.rng, [3, 4, 4, 5]);
+  s = play(s, { t: 'EXCHANGE', target: 0 });
+  assert.equal(s.exchangeHistory.length, 1);
+  assert.equal(s.exchangeHistory[0].id, 1);
+  assert.deepEqual(s.exchangeHistory[0].aDice, [3, 4]);
+});
