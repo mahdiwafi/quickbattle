@@ -8,6 +8,8 @@ export type Rank =
  *  healOnly = A/K (never placed), joker (never placed, revives). */
 export type CardKind = 'num' | 'face' | 'healOnly' | 'joker';
 
+export type CardColor = 'red' | 'black';
+
 export interface Card {
   readonly id: string;
   readonly rank: Rank | 'JOKER';
@@ -15,6 +17,7 @@ export interface Card {
   /** 2-12 for placeable cards; null for A/K and jokers. */
   readonly value: number | null;
   readonly kind: CardKind;
+  readonly color: CardColor | null;
 }
 
 /** A card sitting on a table, plus its orientation.
@@ -22,6 +25,9 @@ export interface Card {
 export interface TableCard {
   card: Card;
   landscape: boolean;
+  /** Disabled by a joker: only a same-suit card (or a same-colour joker) on
+   *  a spent turn can repair it. */
+  locked?: boolean;
 }
 
 export const SUITS: readonly Suit[] = ['S', 'H', 'D', 'C'] as const;

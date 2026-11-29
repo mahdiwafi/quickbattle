@@ -393,3 +393,64 @@ test('log entries carry the turn and actor they belong to', () => {
   assert.equal(s.turn, 1);
   assert.equal(s.turnCount, 2);
 });
+
+test('a joker disables a card of its own colour and locks it', () => {
+  const g = createGame('joker', 2);
+  hand(g.players[0], ['JOKER_RED', 'S2']);
+  table(g.players[1], ['H9', 'S7']);
+  const s = play(g, { t: 'JOKER_STRIKE', jokerId: 'JOKER_RED', targetSeat: 1, targetId: 'H9' });
+  const hit = s.players[1].table.find((t) => t.card.id === 'H9')!;
+  assert.equal(hit.landscape, true);
+  assert.equal(hit.locked, true);
+  assert.equal(s.players[0].hand.some((c) => c.id === 'JOKER_RED'), false);
+  assert.equal(s.turn, 1, 'the strike costs the turn');
+});
+
+test('a joker cannot touch the other colour', () => {
+  const g = createGame('joker-2', 2);
+  hand(g.players[0], ['JOKER_RED', 'S2']);
+  table(g.players[1], ['S7']);
+  assert.throws(
+    () => play(g, { t: 'JOKER_STRIKE', jokerId: 'JOKER_RED', targetSeat: 1, targetId: 'S7' }),
+    /colour/,
+  );
+});
+
+test('a locked card needs a spent turn and a matching card', () => {
+  const g = createGame('lock', 2);
+  hand(g.players[0], ['H5', 'S2']);
+  g.players[0].table = [{ card: card('H9'), landscape: true, locked: true }];
+
+  // not their turn: refused
+  g.turn = 1;
+  assert.throws(() => play(g, { t: 'HEAL', cardId: 'H5', targetId: 'H9' }), /whole turn/);
+
+  // their turn: allowed, and it consumes the turn
+  g.turn = 0;
+  const s = play(g, { t: 'HEAL', cardId: 'H5', targetId: 'H9' });
+  assert.equal(s.players[0].table[0].landscape, false);
+  assert.equal(s.players[0].table[0].locked, false);
+  assert.equal(s.turn, 1);
+});
+
+test('a same-colour joker can repair a locked card', () => {
+  const g = createGame('lock-joker', 2);
+  hand(g.players[0], ['JOKER_RED', 'S2']);
+  g.players[0].table = [{ card: card('H9'), landscape: true, locked: true }];
+  const s = play(g, { t: 'HEAL', cardId: 'JOKER_RED', targetId: 'H9' });
+  assert.equal(s.players[0].table[0].locked, false);
+});
+
+test('ending a battle resets ordinary damage but not locked cards', () => {
+  const g = createGame('lock-battle', 2);
+  g.battle = { kind: 'player', participants: [0, 1], initiator: 0, status: 'finished' };
+  g.players[0].hand = [card('S2')];
+  g.players[0].table = [
+    { card: card('H9'), landscape: true, locked: true },
+    { card: card('S4'), landscape: true },
+  ];
+  g.deck.unshift(card('D4'));
+  const s = play(g, { t: 'DRAW' });
+  assert.equal(s.players[0].table.find((t) => t.card.id === 'H9')!.landscape, true);
+  assert.equal(s.players[0].table.find((t) => t.card.id === 'S4')!.landscape, false);
+});

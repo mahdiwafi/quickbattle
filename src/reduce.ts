@@ -17,6 +17,7 @@ export type Action =
   | { t: 'CHALLENGE_BOSS'; cardId: string }
   | { t: 'JOIN_BATTLE'; cardIds: [string, string] }
   | { t: 'EXCHANGE'; target: number }
+  | { t: 'JOKER_STRIKE'; jokerId: string; targetSeat: number; targetId: string }
   | { t: 'BRACE'; cardId: string; replaceId?: string }
   | { t: 'DONE_BRACING' }
   | { t: 'CHOOSE_LANDSCAPE'; cardId: string }
@@ -70,7 +71,7 @@ function drawOne(s: GameState): Card | null {
 
 function giveCard(s: GameState, player: Player, card: Card): void {
   if (player.table.length < 4) {
-    player.table.push({ card, landscape: false });
+    player.table.push({ card, landscape: false, locked: false });
   } else if (player.hand.length < 2) {
     player.hand.push(card);
   } else {
@@ -111,7 +112,7 @@ function maybeFinish(s: GameState): void {
   if (s.pending.length > 0) return;
   if (s.battle?.status === 'finished') {
     for (const seat of s.battle.participants) {
-      for (const t of s.players[seat].table) t.landscape = false;
+      for (const t of s.players[seat].table) if (!t.locked) t.landscape = false;
     }
     log(s, `battle finished; all cards upright`);
     s.battle = null;
@@ -212,7 +213,7 @@ function applyPending(s: GameState, action: Action): void {
   if (action.yes && jokerIndex >= 0) {
     player.hand.splice(jokerIndex, 1);
     player.jokersUsed += 1;
-    for (const t of player.table) t.landscape = false;
+    for (const t of player.table) { t.landscape = false; t.locked = false; }
     player.shielded = true;
     log(s, `seat ${p.seat} revives and is protected until their next turn ends`);
   } else {
@@ -373,6 +374,25 @@ function apply(s: GameState, action: Action, actor?: number): void {
       bossFight(s, player);
       return;
     }
+    case 'JOKER_STRIKE': {
+      if (s.battle) throw new Error('not while a battle is running');
+      const joker = player.hand.find((c) => c.id === action.jokerId);
+      if (!joker || joker.kind !== 'joker') throw new Error('not a joker');
+      const target = s.players[action.targetSeat];
+      if (!target || target.seat === player.seat || target.eliminated) throw new Error('invalid target');
+      const card = target.table.find((t) => t.card.id === action.targetId && !t.landscape);
+      if (!card) throw new Error('invalid card');
+      if (joker.color == null || joker.color !== card.card.color) {
+        throw new Error('a joker only disables cards of its own colour');
+      }
+      player.hand.splice(player.hand.indexOf(joker), 1);
+      s.discard.push(joker);
+      card.landscape = true;
+      card.locked = true;
+      log(s, `seat ${player.seat} uses a ${joker.color} joker to disable a card`);
+      maybeFinish(s);
+      return;
+    }
     case 'JOIN_BATTLE': {
       if (!s.battle || s.battle.status !== 'halted') throw new Error('no battle to join');
       if (s.battle.participants.includes(player.seat)) throw new Error('already in the battle');
@@ -389,17 +409,38 @@ function apply(s: GameState, action: Action, actor?: number): void {
 }
 
 function heal(s: GameState, action: Extract<Action, { t: 'HEAL' }>, actor?: number): void {
-  if (!s.battle) throw new Error('healing only happens during a battle');
   const player = s.players.find((p) =>
     (actor == null || p.seat === actor) &&
     p.hand.some((c) => c.id === action.cardId) &&
     p.table.some((t) => t.card.id === action.targetId),
   );
   if (!player || player.eliminated) throw new Error('invalid heal');
-  const card = removeFromHand(player, action.cardId);
+  const card = player.hand.find((c) => c.id === action.cardId)!;
   const target = player.table.find((t) => t.card.id === action.targetId)!;
   if (!target.landscape) throw new Error('that card is not landscape');
-  if (!card.suit || card.suit !== target.card.suit) throw new Error('suit mismatch');
+
+  const suitMatch = !!card.suit && card.suit === target.card.suit;
+  const colourMatch = card.kind === 'joker' && card.color != null && card.color === target.card.color;
+
+  if (target.locked) {
+    if (s.turn !== player.seat || s.phase !== 'draw') {
+      throw new Error('a joker-locked card needs a whole turn to repair');
+    }
+    if (!suitMatch && !colourMatch) {
+      throw new Error('repair it with a card of the same suit, or a joker of the same colour');
+    }
+    player.hand.splice(player.hand.indexOf(card), 1);
+    target.landscape = false;
+    target.locked = false;
+    s.discard.push(card);
+    log(s, `seat ${player.seat} spends a turn repairing a locked card`);
+    maybeFinish(s);
+    return;
+  }
+
+  if (!s.battle) throw new Error('healing only happens during a battle');
+  if (!suitMatch) throw new Error('suit mismatch');
+  player.hand.splice(player.hand.indexOf(card), 1);
   target.landscape = false;
   s.discard.push(card);
   log(s, `seat ${player.seat} heals a card`);

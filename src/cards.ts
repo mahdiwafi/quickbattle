@@ -31,11 +31,12 @@ export function buildDeck(): Card[] {
         suit: suit as Suit,
         value: rankValue(rank),
         kind: rankKind(rank),
+        color: suit === 'H' || suit === 'D' ? 'red' : 'black',
       });
     }
   }
-  deck.push({ id: 'JOKER_RED', rank: 'JOKER', suit: null, value: null, kind: 'joker' });
-  deck.push({ id: 'JOKER_BLACK', rank: 'JOKER', suit: null, value: null, kind: 'joker' });
+  deck.push({ id: 'JOKER_RED', rank: 'JOKER', suit: null, value: null, kind: 'joker', color: 'red' });
+  deck.push({ id: 'JOKER_BLACK', rank: 'JOKER', suit: null, value: null, kind: 'joker', color: 'black' });
   return deck;
 }
 

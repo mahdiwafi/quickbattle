@@ -57,6 +57,7 @@ Exactly one **phase** per turn:
 | `CHALLENGE_PLAYER` | discard 1 | starts a battle vs a chosen player, then the target braces |
 | `CHALLENGE_BOSS` | discard 1 | starts a battle vs the resource enemy |
 | `JOIN_BATTLE` | discard 2 | enters the live battle (§8) |
+| `JOKER_STRIKE` | 1 joker | turns an opponent's same-colour card landscape and locks it |
 
 ## 6. Exchange resolution
 

@@ -56,9 +56,19 @@ Both players roll their own 2d6.
 
 Every pair resolves exactly once — there are no suit ties.
 
+## Jokers
+
+There are **2 Jokers** in the game — one red, one black. Each can be used once, in one of three ways:
+
+- **Disable** (draw-phase action) — discard a Joker to turn one opponent's upright card of the **same colour** landscape. That card becomes **locked**.
+- **Repair** — spend a Joker of the same colour to unlock and restore one of your own locked cards (on your turn).
+- **Revive** — see Defeat.
+
+A locked card is not repaired by ordinary healing, and it does not reset when a battle ends — it takes a **whole turn** plus a card of the **same suit** (or a Joker of the same colour) to repair it.
+
 ## Healing
 
-Discard any card whose suit matches one of your landscape cards; that card turns upright. Healing is free — it does not use your turn, and it can be done at any time during a battle (but not once you are defeated). A and K exist only for this.
+Discard any card whose suit matches one of your landscape cards; that card turns upright. Healing is free — it does not use your turn, and it can be done at any time during a battle (but not once you are defeated). A and K exist only for this. Locked cards are the exception: they need a whole turn (see Jokers).
 
 ## Defeat
 

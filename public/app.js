@@ -7,6 +7,7 @@ let replacing = false;
 let toastTimer = null;
 let shownExchange = -1;
 let healFor = null;
+let jokerMode = null;
 let diceTimer = null;
 
 const $ = (id) => document.getElementById(id);
@@ -44,13 +45,14 @@ function toast(msg) {
 const emit = (event, payload) => new Promise((resolve) => socket.emit(event, payload, resolve));
 
 function cardHTML(card, opts = {}) {
-  const { landscape = false, clickable = false, sel = false, healable = false, size = '' } = opts;
-  const red = card.suit && RED.has(card.suit) ? ' red' : '';
+  const { landscape = false, clickable = false, sel = false, healable = false, locked = false, size = '' } = opts;
+  const red = (card.suit && RED.has(card.suit)) || card.color === 'red' ? ' red' : '';
   const rank = card.kind === 'joker' ? '★' : card.rank;
   const suit = card.suit ? SUIT[card.suit] : '';
   const cls = ['card', red, size, clickable ? 'clickable' : '', landscape ? 'landscape' : '',
-               sel ? 'selected' : '', healable ? 'healable' : ''].filter(Boolean).join(' ');
-  return `<div class="${cls}" data-card="${card.id}"><span class="rank">${rank}</span><span class="suit">${suit}</span></div>`;
+               sel ? 'selected' : '', healable ? 'healable' : '', locked ? 'locked' : ''].filter(Boolean).join(' ');
+  const lock = locked ? '<span class="lockBadge">🔒</span>' : '';
+  return `<div class="${cls}" data-card="${card.id}">${lock}<span class="rank">${rank}</span><span class="suit">${suit}</span></div>`;
 }
 
 const mySeat = () => view.seat;
@@ -119,10 +121,12 @@ function render() {
     const left = 50 + 40 * Math.cos(angle);
     const top = 50 - 34 * Math.sin(angle);
     const turn = view.turn === p.seat && view.phase !== 'over';
+    const joker = self.hand.find((c) => c.id === jokerMode);
     const cards = p.table.length
       ? p.table.map((t) => cardHTML(t.card, {
           landscape: t.landscape,
-          clickable: canTake(p.seat),
+          locked: !!t.locked,
+          clickable: canTake(p.seat) || (!!joker && !t.landscape && t.card.color === joker.color),
           size: 'sm',
         })).join('')
       : '<span class="empty">—</span>';
@@ -136,7 +140,14 @@ function render() {
   $('seats').querySelectorAll('.seat').forEach((el, i) => {
     const seat = opps[i].seat;
     el.querySelectorAll('[data-card]').forEach((c) => {
-      c.onclick = () => { if (canTake(seat)) act({ t: 'TAKE', cardId: c.dataset.card }); };
+      c.onclick = () => {
+        if (jokerMode) {
+          act({ t: 'JOKER_STRIKE', jokerId: jokerMode, targetSeat: seat, targetId: c.dataset.card });
+          jokerMode = null;
+          return;
+        }
+        if (canTake(seat)) act({ t: 'TAKE', cardId: c.dataset.card });
+      };
     });
   });
 
@@ -145,7 +156,13 @@ function render() {
   $('youName').innerHTML = `${esc(self.name || 'You')} <span class="muted">· ${hpNow}/${self.table.length} upright · seat ${view.seat}</span>`;
 
   const canHeal = (t) => {
-    if (!view.battle || !t.landscape) return false;
+    if (!t.landscape) return false;
+    if (t.locked) {
+      if (!(myTurn() && view.phase === 'draw')) return false;
+      return self.hand.some((c) =>
+        (c.suit && c.suit === t.card.suit) || (c.kind === 'joker' && c.color === t.card.color));
+    }
+    if (!view.battle) return false;
     const pool = selected ? self.hand.filter((c) => c.id === selected) : self.hand;
     return pool.some((c) => c.suit && c.suit === t.card.suit);
   };
@@ -153,6 +170,7 @@ function render() {
     ? self.table.map((t) => {
         const card = cardHTML(t.card, {
           landscape: t.landscape,
+          locked: !!t.locked,
           clickable: true,
           sel: selected === t.card.id,
           healable: canHeal(t),
@@ -240,9 +258,22 @@ function render() {
   if (pendingMine() && (view.pending.type === 'take' || view.pending.type === 'bossTake')) {
     buttons.push('<button id="skipTake">Skip taking a card</button>');
   }
+  if (myTurn() && !view.battle && view.phase === 'draw') {
+    for (const j of self.hand.filter((c) => c.kind === 'joker')) {
+      const hits = others().filter((p) =>
+        !p.eliminated && p.table.some((t) => !t.landscape && t.card.color === j.color));
+      if (hits.length) {
+        buttons.push(`<button data-joker="${j.id}">Joker (${j.color}) — disable a card</button>`);
+      }
+    }
+  }
   if (healFor && view.battle) {
     const target = self.table.find((t) => t.card.id === healFor);
-    const options = target ? self.hand.filter((c) => c.suit && c.suit === target.card.suit) : [];
+    const options = target
+      ? self.hand.filter((c) => target.locked
+          ? (c.suit && c.suit === target.card.suit) || (c.kind === 'joker' && c.color === target.card.color)
+          : (c.suit && c.suit === target.card.suit))
+      : [];
     buttons.push('<button id="healCancel">Cancel heal</button>');
     for (const c of options) {
       buttons.push(`<button data-heal="${c.id}">Heal with ${c.rank}${SUIT[c.suit]}</button>`);
@@ -293,6 +324,9 @@ function render() {
   if ($('bracePlace')) $('bracePlace').onclick = () => act({ t: 'BRACE', cardId: selected });
   if ($('braceDone')) $('braceDone').onclick = () => act({ t: 'DONE_BRACING' });
   if ($('healCancel')) $('healCancel').onclick = () => { healFor = null; render(); };
+  $('actions').querySelectorAll('[data-joker]').forEach((b) => {
+    b.onclick = () => { jokerMode = jokerMode === b.dataset.joker ? null : b.dataset.joker; render(); };
+  });
   $('actions').querySelectorAll('[data-heal]').forEach((b) => {
     b.onclick = () => {
       act({ t: 'HEAL', cardId: b.dataset.heal, targetId: healFor });
@@ -302,6 +336,9 @@ function render() {
 
   // ---- prompts ----
   const prompts = [];
+  if (jokerMode) {
+    prompts.push('Click an opponent card of the same colour to disable it.');
+  }
   if (healFor) {
     prompts.push('Choose a hand card to heal it with.');
   }
@@ -460,7 +497,7 @@ socket.on('connect', async () => {
     if (res?.ok) { view = res.state ?? view; render(); }
   }
 });
-socket.on('state', (v) => { view = v; selected = null; replacing = false; healFor = null; render(); });
+socket.on('state', (v) => { view = v; selected = null; replacing = false; healFor = null; jokerMode = null; render(); });
 
 $('playerName').value = sessionStorage.getItem('qb-name') ?? '';
 
