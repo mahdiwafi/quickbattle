@@ -6,7 +6,7 @@
     "test": "node --test test/*.test.ts",
     "dev": "node --watch src/server/index.ts",
     "start": "node src/server/index.ts",
-    "build": "esbuild src/server/index.ts --bundle --platform=node --target=esnext --outfile=dist/index.js",
+    "build": "esbuild src/server/index.ts --bundle --platform=node --format=esm --target=esnext --outfile=dist/index.js --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\"",
     "typecheck": "tsc --noEmit",
     "fuzz": "node tools/fuzz.ts"
   },
@@ -21,6 +21,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
+    "esbuild": "^0.28.2",
     "typescript": "^7.0.2"
   }
 }

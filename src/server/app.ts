@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import Fastify from 'fastify';
 import fastifyStatic from '@fastify/static';
@@ -18,8 +19,15 @@ export function createApp(opts: AppOptions = {}) {
     cors: { origin: opts.corsOrigin ?? '*' },
   });
 
+  // works from src/server (dev) and from dist/ (bundled)
+  const publicDir = [
+    path.resolve(import.meta.dirname, '../../public'),
+    path.resolve(import.meta.dirname, '../public'),
+    path.resolve(process.cwd(), 'public'),
+  ].find((dir) => existsSync(path.join(dir, 'index.html'))) ?? path.resolve(process.cwd(), 'public');
+
   app.register(fastifyStatic, {
-    root: path.resolve(import.meta.dirname, '../../public'),
+    root: publicDir,
     prefix: '/',
     cacheControl: false,
     setHeaders(reply) {

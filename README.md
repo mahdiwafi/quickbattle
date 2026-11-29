@@ -27,6 +27,7 @@ Both tabs now see the live game. Hands are private per tab.
 npm test             # 75 tests: deck, battle, reducer, views, rooms, sockets, render
 npm run typecheck    # tsc --noEmit
 npm run fuzz         # 60 random games, checks card conservation and limits
+npm run build        # single-file bundle for deployment (dist/index.js)
 ```
 
 ## Layout
