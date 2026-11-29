@@ -596,3 +596,61 @@ test('over-assigned damage settles into a defeat instead of hanging', () => {
   assert.equal(s.pending[0].type, 'take');
   assert.equal((s.pending[0] as { winner: number }).winner, 0);
 });
+
+test('a boss card taken with a full hand replaces a table card', () => {
+  const g = createGame('boss-replace', 2);
+  hand(g.players[0], ['S2', 'H3']);
+  table(g.players[0], ['H7']);
+  forceDice(g.rng, [3, 4, 6, 6]); // player 7 activates, boss 12 does not
+  let s = play(g, { t: 'CHALLENGE_BOSS', cardId: 'S2' });
+  assert.equal(s.pending[0].type, 'bossTake');
+
+  s.players[0].hand = [card('D4'), card('C5')];
+  table(s.players[0], ['H7', 'S8', 'D9', 'C10']);
+  const bossCard = s.boss[0].card.id;
+  const after = play(s, { t: 'TAKE', cardId: bossCard, replaceId: 'C10' });
+  assert.equal(after.players[0].table.length, 4);
+  assert.equal(after.players[0].table.some((t) => t.card.id === bossCard), true);
+  assert.equal(after.players[0].table.some((t) => t.card.id === 'C10'), false);
+  assert.equal(after.players[0].hand.length, 2);
+});
+
+test('a revive shield blocks challenges until that player ends a turn', () => {
+  const g = createGame('revive-shield', 2);
+  hand(g.players[0], ['S2', 'H3']);
+  hand(g.players[1], ['D4', 'C5']);
+  table(g.players[0], ['D3']);
+  table(g.players[1], ['C4']);
+  let s = play(g, { t: 'CHALLENGE_PLAYER', cardId: 'S2', target: 1 });
+  s = play(s, { t: 'DONE_BRACING' });
+  table(s.players[0], ['H9']);
+  table(s.players[1], ['S7']);
+  s.players[0].hand = [card('JOKER_RED')];
+  forceDice(s.rng, [3, 4, 4, 5]);
+  s = play(s, { t: 'EXCHANGE', target: 0 });
+  s = play(s, { t: 'CHOOSE_LANDSCAPE', cardId: 'H9' });
+  s = play(s, { t: 'TAKE', cardId: null });
+  s = play(s, { t: 'REVIVE', yes: true });
+
+  assert.equal(s.players[0].shielded, true);
+  assert.equal(s.players[0].eliminated, false);
+
+  // give them a card so the empty-table rule is not what blocks the challenge
+  table(s.players[0], ['H8']);
+  table(s.players[1], ['S7']);
+  s.turn = 1;
+  s.phase = 'draw';
+  s.exchangesLeft = 0;
+  s.players[1].hand = [card('D4'), card('C5')];
+  assert.throws(
+    () => reduce(s, { t: 'CHALLENGE_PLAYER', cardId: 'D4', target: 0 }, 1),
+    /protected/,
+  );
+
+  // seat 0 takes a turn; the shield clears when their turn ends
+  s.turn = 0;
+  s.phase = 'draw';
+  s.players[0].hand = [card('H3'), card('S2')];
+  const after = reduce(s, { t: 'DISCARD_DRAW', cardId: 'S2' }, 0);
+  assert.equal(after.players[0].shielded, false);
+});

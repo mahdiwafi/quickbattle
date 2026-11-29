@@ -282,7 +282,12 @@ function render() {
   const placeable = !!held && (held.kind === 'num' || held.kind === 'face');
   const count = (p) => p.table.length;
   const eligible = others().filter(
-    (p) => !p.eliminated && !p.shielded && Math.abs(count(self) - count(p)) <= 1,
+    (p) =>
+      !p.eliminated &&
+      !p.shielded &&
+      self.table.length > 0 &&
+      p.table.length > 0 &&
+      Math.abs(count(self) - count(p)) <= 1,
   );
   const aliveOthers = eligible.map((p) => p.seat);
   const buttons = [];
@@ -333,9 +338,10 @@ function render() {
       buttons.push(targetSelect(aliveOthers));
       buttons.push(`<button id="chPlayer">Challenge ${esc(nameOf(chosen))}</button>`);
     }
-    buttons.push(`<button id="join" ${!view.battle || fighting || self.hand.length < 2 ? 'disabled' : ''}>Join battle</button>`);
-    if (view.battle && !fighting && self.hand.length < 2) {
-      buttons.push('<span class="pill">join needs 2 cards in hand</span>');
+    const canJoin = view.battle && !fighting && self.hand.length >= 2 && self.table.length > 0;
+    buttons.push(`<button id="join" ${canJoin ? '' : 'disabled'}>Join battle</button>`);
+    if (view.battle && !fighting && !canJoin) {
+      buttons.push(`<span class="pill">join needs 2 cards in hand and 1 on your table</span>`);
     }
   }
 
@@ -409,7 +415,7 @@ function render() {
   } else if (myTurn()) {
     const blocked = !view.battle && held && others().filter((p) => !p.eliminated).length > 0 && aliveOthers.length === 0;
     prompts.push(blocked
-      ? 'No legal challenge target: table-card difference must be at most 1.'
+      ? 'No legal challenge target: both tables need a card, and the table-card difference must be at most 1.'
       : selected ? `Selected ${selected}.` : 'Select a hand card to place, discard, or challenge.');
   }
   $('prompt').innerHTML = prompts.map((p) => `<span class="pill">${p}</span>`).join(' ');
@@ -575,10 +581,19 @@ setInterval(syncBuild, 25000);
 socket.on('connect', syncBuild);
 
 socket.on('connect', async () => {
-  if (roomCode) {
-    const res = await emit('room:join', { code: roomCode, guestId: guestId(), name: playerName() });
-    if (res?.ok) { view = res.state ?? view; render(); }
+  if (!roomCode) return;
+  const res = await emit('room:join', { code: roomCode, guestId: guestId(), name: playerName() });
+  if (res?.ok) {
+    view = res.state ?? view;
+    render();
+    return;
   }
+  // the room died (server restart) — back to the lobby instead of hanging
+  const gone = roomCode;
+  roomCode = null;
+  view = null;
+  render();
+  toast(`room ${gone} is gone — create a new one`);
 });
 socket.on('state', (v) => { view = v; selected = null; replacing = false; healFor = null; jokerMode = null; takeCard = null; render(); });
 

@@ -120,7 +120,8 @@ let games = 0;
 let actions = 0;
 let last: GameState | null = null;
 const seen = new Set<string>();
-for (let seed = 1; seed <= 60; seed++) {
+const SEEDS = Number(process.env.SEEDS ?? 60);
+for (let seed = 1; seed <= SEEDS; seed++) {
   const players = 2 + (seed % 5); // 2..6
   const rnd = makeRng(`fuzz-${seed}`);
   let s = createGame(`fuzz-${seed}`, players);
