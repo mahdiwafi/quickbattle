@@ -8,6 +8,7 @@ let toastTimer = null;
 let shownExchange = -1;
 let healFor = null;
 let jokerMode = null;
+let takeCard = null;
 let diceTimer = null;
 
 const $ = (id) => document.getElementById(id);
@@ -154,7 +155,11 @@ function render() {
           jokerMode = null;
           return;
         }
-        if (canTake(seat)) act({ t: 'TAKE', cardId: c.dataset.card });
+        if (canTake(seat)) {
+          const full = self.table.length >= 4 && self.hand.length >= 2;
+          if (full) { takeCard = c.dataset.card; render(); return; }
+          act({ t: 'TAKE', cardId: c.dataset.card });
+        }
       };
     });
   });
@@ -201,6 +206,11 @@ function render() {
     el.onclick = () => {
       const entry = self.table.find((t) => t.card.id === el.dataset.card);
       if (!entry) return;
+      if (takeCard) {
+        act({ t: 'TAKE', cardId: takeCard, replaceId: el.dataset.card });
+        takeCard = null;
+        return;
+      }
       if (replacing && selected) {
         act({ t: 'PLACE', cardId: selected, replaceId: el.dataset.card });
         replacing = false;
@@ -242,7 +252,12 @@ function render() {
     ? view.boss.map((t) => cardHTML(t.card, { clickable: canTakeBoss() })).join('')
     : '<span class="empty">the boss is gone</span>';
   $('boss').querySelectorAll('[data-card]').forEach((el) => {
-    el.onclick = () => { if (canTakeBoss()) act({ t: 'TAKE', cardId: el.dataset.card }); };
+    el.onclick = () => {
+      if (!canTakeBoss()) return;
+      const full = self.table.length >= 4 && self.hand.length >= 2;
+      if (full) { takeCard = el.dataset.card; render(); return; }
+      act({ t: 'TAKE', cardId: el.dataset.card });
+    };
   });
   $('deck').textContent = `deck ${view.deckCount}`;
   $('discard').textContent = `discard ${view.discardCount}`;
@@ -301,10 +316,15 @@ function render() {
     buttons.push(`<button id="discardDraw" ${!held ? 'disabled' : ''}>Discard & draw</button>`);
     buttons.push(`<button id="chBoss" ${!held || view.boss.length === 0 || view.battle ? 'disabled' : ''}>Challenge boss</button>`);
     if (!view.battle && held && aliveOthers.length) {
+      const chosen = aliveOthers.includes(targetSeat) ? targetSeat : aliveOthers[0];
+      buttons.push(`<span class="pill">challenge</span>`);
       buttons.push(targetSelect(aliveOthers));
-      buttons.push('<button id="chPlayer">Challenge player</button>');
+      buttons.push(`<button id="chPlayer">Challenge ${esc(nameOf(chosen))}</button>`);
     }
     buttons.push(`<button id="join" ${!view.battle || fighting || self.hand.length < 2 ? 'disabled' : ''}>Join battle</button>`);
+    if (view.battle && !fighting && self.hand.length < 2) {
+      buttons.push('<span class="pill">join needs 2 cards in hand</span>');
+    }
   }
 
   if (!view.pending && myTurn() && fighting && foes.length > 1) {
@@ -315,7 +335,7 @@ function render() {
 
   if ($('targetSel')) {
     targetSeat = Number($('targetSel').value);
-    $('targetSel').onchange = (e) => { targetSeat = Number(e.target.value); };
+    $('targetSel').onchange = (e) => { targetSeat = Number(e.target.value); render(); };
   }
   if ($('draw')) $('draw').onclick = () => act({ t: 'DRAW' });
   if ($('place')) $('place').onclick = () => {
@@ -347,6 +367,9 @@ function render() {
 
   // ---- prompts ----
   const prompts = [];
+  if (takeCard) {
+    prompts.push('Your hand is full — click one of your table cards to replace it with the card you took.');
+  }
   if (jokerMode) {
     prompts.push('Click an opponent card of the same colour to disable it.');
   }
@@ -370,7 +393,7 @@ function render() {
   } else if (replacing) {
     prompts.push('Click one of your table cards to replace it.');
   } else if (myTurn() && fighting) {
-    prompts.push('Rolling… click a green card to heal it.');
+    prompts.push('Your battle turn — rolling automatically. Click a green card to heal it.');
   } else if (myTurn()) {
     const blocked = !view.battle && held && others().filter((p) => !p.eliminated).length > 0 && aliveOthers.length === 0;
     prompts.push(blocked
@@ -446,14 +469,38 @@ function sideLabel(ex, side) {
   return seat === view.seat ? 'You' : nameOf(seat);
 }
 
-function rollSide(label, d1, d2, suits, state) {
-  const cls = state === 'win' ? 'rollSide win' : state === 'lose' ? 'rollSide lose' : 'rollSide';
+function rollRow(label, d1, d2, suits, state) {
+  const cls = state === 'win' ? 'rollRow win' : state === 'lose' ? 'rollRow lose' : 'rollRow';
   const suitTxt = !suits || !suits.length ? '—' : suits.map((x) => SUIT[x]).join(' ');
   return `<div class="${cls}">
-    <div class="who">${esc(label)}</div>
-    <div class="dice">${DIE[d1]}${DIE[d2]}</div>
-    <div class="num">${d1 + d2} · ${suitTxt}</div>
+    <span class="who">${esc(label)}</span>
+    <span class="dice">${DIE[d1]}${DIE[d2]}</span>
+    <span class="total">${d1 + d2}</span>
+    <span class="suit">${suitTxt}</span>
   </div>`;
+}
+
+function historyEntry(h) {
+  const side = (tag) => {
+    const seat = tag === 'a' ? h.aSeat : h.bSeat;
+    const label = seat === 'boss' ? 'Enemy' : seat === view.seat ? 'You' : nameOf(seat);
+    const d = tag === 'a' ? h.aDice : h.bDice;
+    const suits = tag === 'a' ? h.aSuits : h.bSuits;
+    const suitTxt = !suits || !suits.length ? '—' : suits.map((x) => SUIT[x]).join(' ');
+    return {
+      label,
+      text: `${esc(label)} ${d[0]}+${d[1]}=${d[0] + d[1]} ${suitTxt}`,
+      won: h.outcome === tag,
+    };
+  };
+  const a = side('a');
+  const b = side('b');
+  if (h.kind === 'boss') {
+    const res = h.outcome === 'draw' ? 'no effect' : `${h.outcome === 'a' ? a.label : b.label} hits`;
+    return `<div class="${h.outcome === 'draw' ? 'miss' : 'hit'}">${a.text} vs ${b.text} → ${esc(res)}</div>`;
+  }
+  return `<div class="${a.won ? 'hit' : 'miss'}">${a.text}${a.won ? ' ✓' : ''}</div>` +
+         `<div class="${b.won ? 'hit' : 'miss'}">${b.text}${b.won ? ' ✓' : ''}</div>`;
 }
 
 function renderRolls() {
@@ -462,15 +509,7 @@ function renderRolls() {
   if (!history.length) { section.style.display = 'none'; return; }
   section.style.display = 'block';
 
-  $('rollHistory').innerHTML = [...history].reverse().map((h) => {
-    const a = `${esc(sideLabel(h, 'a'))} ${h.aDice[0]}+${h.aDice[1]}=${h.aDice[0] + h.aDice[1]}`;
-    const b = `${esc(sideLabel(h, 'b'))} ${h.bDice[0]}+${h.bDice[1]}=${h.bDice[0] + h.bDice[1]}`;
-    const res = h.outcome === 'a' ? `${esc(sideLabel(h, 'a'))} hits`
-      : h.outcome === 'b' ? `${esc(sideLabel(h, 'b'))} hits`
-      : 'no effect';
-    const cls = h.outcome === 'draw' ? 'miss' : 'hit';
-    return `<div class="${cls}">${a} · ${b} → ${res}</div>`;
-  }).join('');
+  $('rollHistory').innerHTML = [...history].reverse().map(historyEntry).join('');
 
   const ex = view.lastExchange;
   if (!ex || ex.id === shownExchange) return;
@@ -484,16 +523,15 @@ function renderRolls() {
   diceTimer = setInterval(() => {
     frame += 1;
     if (frame < 11) {
-      $('rollBox').innerHTML = rollSide(labelA, rnd(), rnd(), null) +
-        '<div class="rollVs">vs</div>' + rollSide(labelB, rnd(), rnd(), null);
+      $('rollBox').innerHTML = rollRow(labelA, rnd(), rnd(), null) + rollRow(labelB, rnd(), rnd(), null);
       return;
     }
     clearInterval(diceTimer);
     const aState = ex.outcome === 'a' ? 'win' : ex.outcome === 'draw' ? '' : 'lose';
     const bState = ex.outcome === 'b' ? 'win' : ex.outcome === 'draw' ? '' : 'lose';
-    $('rollBox').innerHTML = rollSide(labelA, ex.aDice[0], ex.aDice[1], ex.aSuits, aState) +
-      '<div class="rollVs">vs</div>' +
-      rollSide(labelB, ex.bDice[0], ex.bDice[1], ex.bSuits, bState);
+    $('rollBox').innerHTML =
+      rollRow(labelA, ex.aDice[0], ex.aDice[1], ex.aSuits, aState) +
+      rollRow(labelB, ex.bDice[0], ex.bDice[1], ex.bSuits, bState);
     $('diceOutcome').textContent = ex.outcome === 'draw'
       ? 'No winner — the battle continues.'
       : `${ex.outcome === 'a' ? labelA : labelB} lands the hit.`;
@@ -538,7 +576,7 @@ socket.on('connect', async () => {
     if (res?.ok) { view = res.state ?? view; render(); }
   }
 });
-socket.on('state', (v) => { view = v; selected = null; replacing = false; healFor = null; jokerMode = null; render(); });
+socket.on('state', (v) => { view = v; selected = null; replacing = false; healFor = null; jokerMode = null; takeCard = null; render(); });
 
 $('playerName').value = sessionStorage.getItem('qb-name') ?? '';
 

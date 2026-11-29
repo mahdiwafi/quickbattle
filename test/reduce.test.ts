@@ -481,3 +481,27 @@ test('a joker cannot strike a player with only one card standing', () => {
   const s = play(g, { t: 'JOKER_STRIKE', jokerId: 'JOKER_RED', targetSeat: 1, targetId: 'H9' });
   assert.equal(s.players[1].table.find((t) => t.card.id === 'H9')!.landscape, true);
 });
+
+test('taking a card with a full hand replaces a table card instead of skipping', () => {
+  const g = createGame('take-replace', 2);
+  hand(g.players[0], ['S2', 'H3']);
+  let s = play(g, { t: 'CHALLENGE_PLAYER', cardId: 'S2', target: 1 });
+  s = play(s, { t: 'DONE_BRACING' });
+  table(s.players[0], ['H9']);
+  table(s.players[1], ['S7']);
+  forceDice(s.rng, [3, 4, 4, 5]);
+  s = play(s, { t: 'EXCHANGE', target: 0 });
+  s = play(s, { t: 'CHOOSE_LANDSCAPE', cardId: 'H9' });
+
+  // winner (seat 1) with a full hand and a full table replaces a card
+  s.players[1].hand = [card('D4'), card('C5')];
+  table(s.players[1], ['S8', 'H6', 'D7', 'C9']);
+  const taken = s.pending[0] as { type: string };
+  assert.equal(taken.type, 'take');
+  const after = play(s, { t: 'TAKE', cardId: 'H9', replaceId: 'C9' });
+  assert.equal(after.players[1].hand.length, 2, 'hand stays at 2');
+  assert.equal(after.players[1].table.length, 4);
+  assert.equal(after.players[1].table.some((t) => t.card.id === 'H9'), true);
+  assert.equal(after.players[1].table.some((t) => t.card.id === 'C9'), false);
+  assert.equal(after.discard.some((c) => c.id === 'C9'), true);
+});

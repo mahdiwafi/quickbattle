@@ -91,7 +91,7 @@ There are **2 Jokers** — one red, one black. A Joker can be used once, in one 
 
 When all of a player's cards are landscape, that player is defeated.
 
-- The winner takes one of the defeated player's cards onto their own table.
+- The winner takes one of the defeated player's cards onto their own table. If their hand and table are both full, the taken card **replaces** one of their table cards (their choice) — the take is never skipped.
 - If the defeated player holds a Joker, they may discard it to revive: all their cards turn upright (locks included), and the Joker leaves the game. **A revived player is protected** — nobody may challenge them until the end of their next turn.
 - Without a Joker they are simply out, and are never asked about a revive they cannot make.
 - **When a battle ends, every ordinary landscape card turns upright again** — but locked cards stay damaged.

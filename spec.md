@@ -135,7 +135,7 @@ CHALLENGE_PLAYER → BRACE* → DONE_BRACING → two EXCHANGEs (on participants'
 ## 11. Defeat, revive, win
 
 - Defeat = all of a player's table cards landscape.
-- The winner takes one of the loser's cards onto their own table.
+- The winner takes one of the loser's cards onto their own table; when the winner's table and hand are both full the taken card **replaces** a table card (`TAKE { cardId, replaceId }`).
 - If the loser holds a joker they may revive: all cards upright (locks cleared), joker removed from the game, and they gain a **shield** until the end of their next turn.
 - Without a joker they are eliminated immediately — no revive prompt.
 - Last player standing wins.

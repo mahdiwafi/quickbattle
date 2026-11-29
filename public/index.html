@@ -77,16 +77,16 @@
   .lobby { max-width: 520px; margin: 60px auto; }
   .pill { border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; font-size: 11px; color: var(--muted); background: rgba(0,0,0,.15); }
   .pill.turn { border-color: var(--good); color: var(--good); }
-  .rollBox { display: flex; align-items: stretch; gap: 6px; border: 1px solid var(--line); border-radius: 10px;
-             padding: 8px; background: #12171c; }
-  .rollSide { flex: 1; text-align: center; border-radius: 8px; padding: 4px; }
-  .rollSide.win { background: rgba(63,185,80,.12); border: 1px solid var(--good); }
-  .rollSide.lose { opacity: .55; }
-  .rollSide .who { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted);
-                   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .rollSide .dice { font-size: 34px; line-height: 1.05; }
-  .rollSide .num { font-size: 11px; color: var(--muted); }
-  .rollVs { align-self: center; font-size: 11px; color: var(--muted); }
+  .rollBox { display: grid; gap: 4px; border: 1px solid var(--line); border-radius: 10px; padding: 8px; background: #12171c; }
+  .rollRow { display: grid; grid-template-columns: minmax(0, 1fr) auto auto 28px; gap: 8px; align-items: center;
+             padding: 4px 8px; border-radius: 8px; border: 1px solid transparent; }
+  .rollRow.win { border-color: var(--good); background: rgba(63,185,80,.12); }
+  .rollRow.lose { opacity: .55; }
+  .rollRow .who { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted);
+                  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rollRow .dice { font-size: 26px; line-height: 1; }
+  .rollRow .total { font-weight: 700; min-width: 18px; text-align: right; }
+  .rollRow .suit { font-size: 15px; text-align: right; }
   .rollHistory { margin-top: 8px; font-family: ui-monospace, monospace; font-size: 10.5px; color: var(--muted);
                  max-height: 120px; overflow: auto; }
   .rollHistory div { padding: 1px 0; border-bottom: 1px solid rgba(255,255,255,.04); }

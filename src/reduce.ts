@@ -21,7 +21,7 @@ export type Action =
   | { t: 'BRACE'; cardId: string; replaceId?: string }
   | { t: 'DONE_BRACING' }
   | { t: 'CHOOSE_LANDSCAPE'; cardId: string }
-  | { t: 'TAKE'; cardId: string | null }
+  | { t: 'TAKE'; cardId: string | null; replaceId?: string }
   | { t: 'REVIVE'; yes: boolean }
   | { t: 'HEAL'; cardId: string; targetId: string };
 
@@ -69,7 +69,15 @@ function drawOne(s: GameState): Card | null {
   return res.drawn[0] ?? null;
 }
 
-function giveCard(s: GameState, player: Player, card: Card): void {
+function giveCard(s: GameState, player: Player, card: Card, replaceId?: string): void {
+  if (replaceId) {
+    const i = player.table.findIndex((t) => t.card.id === replaceId);
+    if (i < 0) throw new Error('invalid replacement');
+    const [removed] = player.table.splice(i, 1);
+    s.discard.push(removed.card);
+    player.table.push({ card, landscape: false, locked: false });
+    return;
+  }
   if (player.table.length < 4) {
     player.table.push({ card, landscape: false, locked: false });
   } else if (player.hand.length < 2) {
@@ -176,7 +184,7 @@ function applyPending(s: GameState, action: Action): void {
       const i = loser.table.findIndex((t) => t.card.id === action.cardId);
       if (i < 0) throw new Error('invalid take target');
       const [taken] = loser.table.splice(i, 1);
-      giveCard(s, s.players[p.winner], taken.card);
+      giveCard(s, s.players[p.winner], taken.card, action.replaceId);
       log(s, `seat ${p.winner} takes a card from seat ${p.loser}`);
     }
     s.pending.shift();
@@ -198,7 +206,7 @@ function applyPending(s: GameState, action: Action): void {
       const i = s.boss.findIndex((t) => t.card.id === action.cardId);
       if (i < 0) throw new Error('invalid boss card');
       const [taken] = s.boss.splice(i, 1);
-      giveCard(s, s.players[p.seat], taken.card);
+      giveCard(s, s.players[p.seat], taken.card, action.replaceId);
       log(s, `seat ${p.seat} takes a card from the boss`);
     }
     s.pending.shift();
