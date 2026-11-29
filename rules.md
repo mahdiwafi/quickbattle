@@ -73,7 +73,7 @@ Every pair resolves exactly once — there are no suit ties.
 
 ## Healing
 
-Discard any card whose suit matches one of your landscape cards; that card turns upright. Healing is **free** — it does not use your turn, and it can be done at any time during a battle (but not once you are defeated). A and K exist only for this.
+Discard any card whose suit matches one of your landscape cards; that card turns upright. Healing is **free** — it does not use your turn, and it can be done at any time during a battle (but not once you are defeated). A and K can never be played to the table — they are only useful as heal fodder, or as a discard cost when challenging or joining.
 
 **Locked cards** can also be repaired with a card of the same suit, or with a Joker of the same colour:
 - **inside a battle** — free, like any other heal;
@@ -91,7 +91,7 @@ There are **2 Jokers** — one red, one black. A Joker can be used once, in one 
 
 When all of a player's cards are landscape, that player is defeated.
 
-- The winner takes one of the defeated player's cards onto their own table. If their hand and table are both full, the taken card **replaces** one of their table cards (their choice) — the take is never skipped.
+- The winner takes one of the defeated player's cards: onto their table if it has room, otherwise into their hand; if **both** are full, the taken card replaces a table card of their choice — the take is never skipped.
 - If the defeated player holds a Joker, they may discard it to revive: all their cards turn upright (locks included), and the Joker leaves the game. **A revived player is protected** — nobody may challenge them until the end of their next turn.
 - Without a Joker they are simply out, and are never asked about a revive they cannot make.
 - **When a battle ends, every ordinary landscape card turns upright again** — but locked cards stay damaged.

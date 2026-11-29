@@ -135,7 +135,7 @@ CHALLENGE_PLAYER → BRACE* → DONE_BRACING → two EXCHANGEs (on participants'
 ## 11. Defeat, revive, win
 
 - Defeat = all of a player's table cards landscape.
-- The winner takes one of the loser's cards onto their own table; when the winner's table and hand are both full the taken card **replaces** a table card (`TAKE { cardId, replaceId }`).
+- The winner takes one of the loser's cards: to their table if it has room, else to their hand; if both are full the taken card **replaces** a table card (`TAKE { cardId, replaceId }`).
 - If the loser holds a joker they may revive: all cards upright (locks cleared), joker removed from the game, and they gain a **shield** until the end of their next turn.
 - Without a joker they are eliminated immediately — no revive prompt.
 - Last player standing wins.
@@ -154,7 +154,7 @@ CHALLENGE_PLAYER → BRACE* → DONE_BRACING → two EXCHANGEs (on participants'
 
 ## 14. Invariants
 
-- Card conservation: hands + tables + boss + deck + discard = 54 (revive jokers leave play).
+- Card conservation: hands + tables + boss + deck + discard + revive markers (`jokersUsed`) = 54. A joker spent on a revive leaves play and is counted by the marker.
 - Hand ≤ 2; table ≤ 4; only 2–10/J/Q placed.
 - One battle at a time; a battle ends on defeat or a boss hit.
 - `reduce(state, action, actor)` rejects wrong-owner and out-of-turn actions.
@@ -200,7 +200,7 @@ type Pending =
 
 ## 16. Acceptance criteria
 
-Covered by 67 tests in `test/`.
+Covered by 108 tests in `test/` (engine, reducer, views, rooms, live sockets, full-socket fuzz, real-DOM clicks, shutdown).
 
 - Setup withholds both jokers and 7♥; deck composition is 4 per rank.
 - Activation is by total; J/Q only on 11/12.
@@ -225,7 +225,8 @@ Socket.IO on the same port as Fastify.
 | `room:join` | C→S | `{ code, guestId, name }` → `{ ok, seat, state }` (same guest reattaches) |
 | `action` | C→S | `{ action }` → `{ ok }` / `{ ok: false, error }` |
 | `view` | C→S | → `{ ok, state }` (re-sync) |
-| `state` | S→C | personalised `GameView` after every accepted action |
+| `state` | S→C | personalised `GameView` after every accepted action, every join and every seat release |
+| `room:waiting` | S→C | the room dropped back to waiting (a seat was released before the first move) |
 
 `GameView` carries your hand (array), every other seat as `hand: null` + `handCount`, `deckCount`, `discardCount`, `pending`/`pendingSeat`, `lastExchange` and `exchanges`. REST: `GET /healthz`, `GET /version`, `GET /rooms/:code`.
 
