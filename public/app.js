@@ -149,14 +149,26 @@ function render() {
     return pool.some((c) => c.suit && c.suit === t.card.suit);
   };
   $('myTable').innerHTML = self.table.length
-    ? self.table.map((t) => cardHTML(t.card, {
-        landscape: t.landscape,
-        clickable: true,
-        sel: selected === t.card.id,
-        healable: canHeal(t),
-      })).join('')
+    ? self.table.map((t) => {
+        const card = cardHTML(t.card, {
+          landscape: t.landscape,
+          clickable: true,
+          sel: selected === t.card.id,
+          healable: canHeal(t),
+        });
+        return canHeal(t)
+          ? `<div class="cardWrap">${card}<button class="cardHeal" data-heal-for="${t.card.id}">heal</button></div>`
+          : card;
+      }).join('')
     : '<span class="empty">nothing set yet — place a card</span>';
 
+  $('myTable').querySelectorAll('.cardHeal').forEach((b) => {
+    b.onclick = (ev) => {
+      ev.stopPropagation();
+      healFor = healFor === b.dataset.healFor ? null : b.dataset.healFor;
+      render();
+    };
+  });
   $('myTable').querySelectorAll('[data-card]').forEach((el) => {
     el.onclick = () => {
       const entry = self.table.find((t) => t.card.id === el.dataset.card);
@@ -318,12 +330,35 @@ function render() {
   renderRolls();
   maybeAutoRoll();
   $('log').innerHTML = view.log.map((line) => {
-    const text = line.replace(/seat (\d+)/g, (_, n) => esc(nameOf(Number(n))));
-    const cls = /defeated|eliminated/.test(line) ? 'logLine bad'
-      : /revives|wins/.test(line) ? 'logLine good' : 'logLine';
-    return `<div class="${cls}">${text}</div>`;
+    const text = humaniseLog(line);
+    return `<div class="logLine ${logClass(line)}">${text}</div>`;
   }).join('');
   $('log').scrollTop = $('log').scrollHeight;
+}
+
+function humaniseLog(line) {
+  // legacy lines may still carry a raw JSON outcome; turn it into words
+  const jsonStart = line.indexOf('{');
+  if (jsonStart >= 0) {
+    const head = line.slice(0, jsonStart).replace(/[:\s]+$/, '');
+    let tail = '';
+    try {
+      const out = JSON.parse(line.slice(jsonStart));
+      tail = out.kind === 'draw' ? ' — no effect' : ` — ${out.winner === 'a' ? 'first' : 'second'} roll wins`;
+    } catch {
+      tail = '';
+    }
+    return `${esc(head).replace(/seat (\d+)/g, (_, n) => esc(nameOf(Number(n))))}${esc(tail)}`;
+  }
+  return line.replace(/seat (\d+)/g, (_, n) => esc(nameOf(Number(n))));
+}
+
+function logClass(line) {
+  if (/defeated|eliminated|landscape/.test(line)) return 'bad';
+  if (/revives|heals/.test(line)) return 'good';
+  if (/challenges|joins the battle|braces/.test(line)) return 'info';
+  if (/battle finished/.test(line)) return 'note';
+  return '';
 }
 
 function sideLabel(ex, side) {
@@ -354,7 +389,8 @@ function renderRolls() {
     const res = h.outcome === 'a' ? `${esc(sideLabel(h, 'a'))} hits`
       : h.outcome === 'b' ? `${esc(sideLabel(h, 'b'))} hits`
       : 'no effect';
-    return `<div>${a} · ${b} → ${res}</div>`;
+    const cls = h.outcome === 'draw' ? 'miss' : 'hit';
+    return `<div class="${cls}">${a} · ${b} → ${res}</div>`;
   }).join('');
 
   const ex = view.lastExchange;

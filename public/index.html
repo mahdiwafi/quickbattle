@@ -88,9 +88,16 @@
   .rollHistory { margin-top: 8px; font-family: ui-monospace, monospace; font-size: 10.5px; color: var(--muted);
                  max-height: 120px; overflow: auto; }
   .rollHistory div { padding: 1px 0; border-bottom: 1px solid rgba(255,255,255,.04); }
-  .logLine { padding: 1px 0; }
-  .logLine.bad { color: #ff9b95; }
-  .logLine.good { color: #7ee2a8; }
+  .logLine { padding: 2px 0 2px 8px; border-left: 2px solid transparent; }
+  .logLine.bad { color: #ff9b95; border-left-color: var(--bad); }
+  .logLine.good { color: #7ee2a8; border-left-color: var(--good); }
+  .logLine.info { color: #8fc7ff; border-left-color: var(--accent); }
+  .logLine.note { color: #e3cd86; border-left-color: #b08c1e; }
+  .cardWrap { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .cardHeal { padding: 1px 6px; font-size: 9px; border-radius: 4px; background: rgba(16,40,26,.9);
+              border: 1px solid var(--good); color: #b8f5cf; }
+  .rollHistory .hit { color: #7ee2a8; }
+  .rollHistory .miss { color: var(--muted); }
   .handBar { margin: 8px 6px 0; }
   .handBar .card { width: 64px; height: 90px; }
   @media (max-width: 900px) {
