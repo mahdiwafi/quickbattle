@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createGame } from '../src/state.ts';
+import { viewFor } from '../src/server/views.ts';
+
+test('a view exposes only your own hand', () => {
+  const g = createGame('view-seed', 3);
+  for (let seat = 0; seat < 3; seat++) {
+    const v = viewFor(g, seat);
+    for (const p of v.players) {
+      if (p.seat === seat) {
+        assert.ok(Array.isArray(p.hand), 'own hand is visible');
+      } else {
+        assert.equal(p.hand, null, `seat ${p.seat} hand must be hidden from ${seat}`);
+        assert.equal(typeof p.handCount, 'number');
+      }
+    }
+  }
+});
+
+test('a view never carries the deck contents', () => {
+  const g = createGame('view-seed-2', 2);
+  const v = viewFor(g, 0);
+  assert.equal(v.deckCount, g.deck.length);
+  assert.equal(JSON.stringify(v).includes(g.deck[0].id), false);
+});
+
+test('pending decisions are attributed to a seat', () => {
+  const g = createGame('view-seed-3', 2);
+  g.pending = [{ type: 'landscape', seat: 1, count: 1, by: 0 }];
+  const v = viewFor(g, 0);
+  assert.equal(v.pendingSeat, 1);
+  assert.equal(v.pending?.type, 'landscape');
+});

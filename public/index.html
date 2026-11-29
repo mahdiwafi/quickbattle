@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>QuickBattle</title>
+<style>
+  :root {
+    --bg: #0f1216; --panel: #171c22; --line: #2a333d; --text: #e6edf3;
+    --muted: #8b98a5; --accent: #4da3ff; --good: #3fb950; --bad: #f85149;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.4 ui-sans-serif, system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  header { display: flex; gap: 16px; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 5; }
+  header .code { font-family: ui-monospace, monospace; font-size: 18px; letter-spacing: 2px; color: var(--accent); }
+  header .status { margin-left: auto; color: var(--muted); }
+  main { display: grid; grid-template-columns: 1fr 300px; gap: 12px; padding: 12px; max-width: 1200px; margin: 0 auto; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin: 0 0 8px; font-weight: 600; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .card { width: 58px; height: 82px; border-radius: 8px; border: 1px solid #3a4551; background: #f4f6f8; color: #111;
+          display: flex; flex-direction: column; justify-content: space-between; padding: 6px; font-weight: 700; cursor: default; position: relative; user-select: none; }
+  .card.red { color: #b3122b; }
+  .card.clickable { cursor: pointer; outline: 2px solid transparent; }
+  .card.clickable:hover { outline-color: var(--accent); }
+  .card.selected { outline: 2px solid var(--accent); transform: translateY(-4px); }
+  .card.landscape { transform: rotate(90deg) scale(.82); margin: 0 10px; opacity: .65; }
+  .card.landscape.selected { outline-color: var(--accent); }
+  .card .rank { font-size: 20px; }
+  .card .suit { font-size: 18px; align-self: flex-end; }
+  .card.hidden { background: repeating-linear-gradient(45deg, #222b34, #222b34 6px, #1a222a 6px, #1a222a 12px); border-color: #333f4b; }
+  .card .badge { position: absolute; top: 4px; right: 6px; font-size: 9px; color: #666; }
+  .empty { color: var(--muted); font-style: italic; }
+  button { background: #222b34; color: var(--text); border: 1px solid #39434f; border-radius: 8px; padding: 7px 11px; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  input, select { background: #0f1216; color: var(--text); border: 1px solid #39434f; border-radius: 8px; padding: 7px 10px; }
+  .log { font-family: ui-monospace, monospace; font-size: 11px; color: var(--muted); max-height: 220px; overflow: auto; white-space: pre-wrap; }
+  .badge-turn { color: var(--good); font-weight: 600; }
+  .badge-danger { color: var(--bad); font-weight: 600; }
+  .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #2b1d1d; border: 1px solid var(--bad); color: #ffd7d5; padding: 9px 14px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  .lobby { max-width: 420px; margin: 60px auto; }
+  .pill { border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; font-size: 11px; color: var(--muted); }
+  .pill.you { border-color: var(--accent); color: var(--accent); }
+  .diceBox { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; min-width: 158px; background: #12171c; }
+  .diceBox.win { border-color: var(--good); box-shadow: 0 0 0 1px rgba(63,185,80,.25) inset; }
+  .diceBox.lose { border-color: #3a2a2a; }
+  .diceLabel { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin-bottom: 2px; }
+  .diceRow { display: flex; gap: 6px; }
+  .die { font-size: 42px; line-height: 1; }
+  .diceSum { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .diceSum .suit { font-size: 16px; }
+</style>
+</head>
+<body>
+<header>
+  <strong>QuickBattle</strong>
+  <span class="code" id="code">—</span>
+  <span class="status" id="status"></span>
+</header>
+
+<div class="lobby" id="lobby">
+  <section>
+    <h2>Start or join</h2>
+    <div class="row" style="margin-bottom:10px">
+      <button id="create">Create room (2 players)</button>
+    </div>
+    <div class="row">
+      <input id="joinCode" placeholder="room code" maxlength="5" style="text-transform:uppercase; width:120px" />
+      <button id="join">Join</button>
+    </div>
+    <p class="empty" style="margin-top:12px">Open a second tab and join with the code to play both sides.</p>
+  </section>
+</div>
+
+<main id="game" style="display:none">
+  <div style="display:grid; gap:12px">
+    <section>
+      <h2 id="oppTitle">Opponent</h2>
+      <div class="row" id="oppTable"></div>
+    </section>
+    <section>
+      <h2>Your table — <span id="hp"></span></h2>
+      <div class="row" id="myTable"></div>
+    </section>
+    <section>
+      <h2>Your hand <span class="pill" id="handCount"></span></h2>
+      <div class="row" id="myHand"></div>
+    </section>
+    <section id="diceSection" style="display:none">
+      <h2>Last exchange</h2>
+      <div class="row" id="dicePanel" style="gap:14px"></div>
+      <div class="pill" id="diceOutcome" style="margin-top:8px"></div>
+    </section>
+    <section>
+      <h2>Actions</h2>
+      <div class="row" id="actions"></div>
+      <div class="row" id="prompt" style="margin-top:8px"></div>
+    </section>
+  </div>
+  <aside style="display:grid; gap:12px; align-content:start">
+    <section>
+      <h2>Resource enemy</h2>
+      <div class="row" id="boss"></div>
+    </section>
+    <section>
+      <h2>Table info</h2>
+      <div class="row" style="gap:16px">
+        <span class="pill" id="deck">deck</span>
+        <span class="pill" id="discard">discard</span>
+        <span class="pill" id="battlePill">battle</span>
+      </div>
+      <div class="row" id="discardTop" style="margin-top:8px"></div>
+    </section>
+    <section>
+      <h2>Log</h2>
+      <div class="log" id="log"></div>
+    </section>
+  </aside>
+</main>
+
+<div class="toast" id="toast"></div>
+<script src="/socket.io/socket.io.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

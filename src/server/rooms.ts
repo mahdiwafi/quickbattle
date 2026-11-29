@@ -1,0 +1,81 @@
+import type { GameState } from '../state.ts';
+import { createGame } from '../state.ts';
+import type { Action } from '../reduce.ts';
+import { reduce } from '../reduce.ts';
+
+export interface Room {
+  code: string;
+  capacity: number;
+  /** guestId per seat, null while free. */
+  seats: (string | null)[];
+  state: GameState | null;
+}
+
+const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+function randomCode(rand: () => number): string {
+  let out = '';
+  for (let i = 0; i < 5; i++) out += ALPHABET[Math.floor(rand() * ALPHABET.length)];
+  return out;
+}
+
+export interface RoomsOptions {
+  seed?: (code: string) => string;
+  rand?: () => number;
+}
+
+export class Rooms {
+  private rooms = new Map<string, Room>();
+  private seedFor: (code: string) => string;
+  private rand: () => number;
+
+  constructor(opts: RoomsOptions = {}) {
+    this.seedFor = opts.seed ?? ((code) => `${code}:${Date.now()}`);
+    this.rand = opts.rand ?? Math.random;
+  }
+
+  get(code: string): Room | undefined {
+    return this.rooms.get(code.toUpperCase());
+  }
+
+  create(capacity: number): Room {
+    if (capacity < 2 || capacity > 6) throw new Error('capacity must be 2..6');
+    let code = randomCode(this.rand);
+    while (this.rooms.has(code)) code = randomCode(this.rand);
+    const room: Room = {
+      code,
+      capacity,
+      seats: Array.from({ length: capacity }, () => null),
+      state: null,
+    };
+    this.rooms.set(code, room);
+    return room;
+  }
+
+  /** Assign a seat (or reattach a returning guest) and start the game when full. */
+  join(code: string, guestId: string): { room: Room; seat: number } {
+    const room = this.get(code);
+    if (!room) throw new Error('room not found');
+
+    const existing = room.seats.indexOf(guestId);
+    if (existing >= 0) return { room, seat: existing };
+
+    const free = room.seats.indexOf(null);
+    if (free < 0) throw new Error('room is full');
+    room.seats[free] = guestId;
+
+    if (room.seats.every((s) => s !== null) && !room.state) {
+      room.state = createGame(this.seedFor(room.code), room.capacity);
+    }
+    return { room, seat: free };
+  }
+
+  act(code: string, seat: number, action: Action): GameState {
+    const room = this.get(code);
+    if (!room) throw new Error('room not found');
+    if (!room.state) throw new Error('the game has not started yet');
+    if (room.seats[seat] === null) throw new Error('seat is empty');
+    room.state = reduce(room.state, action);
+    return room.state;
+  }
+}

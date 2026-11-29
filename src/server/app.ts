@@ -1,0 +1,118 @@
+import path from 'node:path';
+import Fastify from 'fastify';
+import fastifyStatic from '@fastify/static';
+import { Server } from 'socket.io';
+import { Rooms } from './rooms.ts';
+import { viewFor } from './views.ts';
+import type { Action } from '../reduce.ts';
+
+export interface AppOptions {
+  rooms?: Rooms;
+  corsOrigin?: string;
+}
+
+export function createApp(opts: AppOptions = {}) {
+  const app = Fastify({ logger: false });
+  const rooms = opts.rooms ?? new Rooms();
+  const io = new Server(app.server, {
+    cors: { origin: opts.corsOrigin ?? '*' },
+  });
+
+  app.register(fastifyStatic, {
+    root: path.resolve(import.meta.dirname, '../../public'),
+    prefix: '/',
+  });
+
+  app.get('/healthz', async () => ({ ok: true }));
+
+  app.get('/rooms/:code', async (req, reply) => {
+    const room = rooms.get((req.params as { code: string }).code);
+    if (!room) return reply.code(404).send({ error: 'room not found' });
+    return {
+      code: room.code,
+      capacity: room.capacity,
+      filled: room.seats.filter((s) => s !== null).length,
+      started: room.state !== null,
+    };
+  });
+
+  function broadcast(code: string): void {
+    const room = rooms.get(code);
+    if (!room?.state) return;
+    for (const socket of io.sockets.sockets.values()) {
+      const data = socket.data as { code?: string; seat?: number };
+      if (data.code !== code || data.seat == null) continue;
+      socket.emit('state', viewFor(room.state, data.seat));
+    }
+  }
+
+  io.on('connection', (socket) => {
+    const data = socket.data as { code?: string; seat?: number; guestId?: string };
+
+    socket.on('room:create', (payload: { capacity?: number; guestId?: string }, ack) => {
+      try {
+        const capacity = payload?.capacity ?? 2;
+        const guestId = payload?.guestId ?? `guest-${socket.id}`;
+        const room = rooms.create(capacity);
+        const { seat } = rooms.join(room.code, guestId);
+        data.code = room.code;
+        data.seat = seat;
+        data.guestId = guestId;
+        socket.join(room.code);
+        ack?.({ ok: true, code: room.code, seat });
+      } catch (err) {
+        ack?.({ ok: false, error: (err as Error).message });
+      }
+    });
+
+    socket.on('room:join', (payload: { code?: string; guestId?: string }, ack) => {
+      try {
+        if (!payload?.code) throw new Error('code is required');
+        const guestId = payload.guestId ?? `guest-${socket.id}`;
+        const { room, seat } = rooms.join(payload.code, guestId);
+        data.code = room.code;
+        data.seat = seat;
+        data.guestId = guestId;
+        socket.join(room.code);
+        ack?.({
+          ok: true,
+          code: room.code,
+          seat,
+          state: room.state ? viewFor(room.state, seat) : null,
+        });
+        broadcast(room.code);
+      } catch (err) {
+        ack?.({ ok: false, error: (err as Error).message });
+      }
+    });
+
+    socket.on('action', (payload: { action?: Action }, ack) => {
+      try {
+        if (!data.code || data.seat == null) throw new Error('join a room first');
+        if (!payload?.action) throw new Error('action is required');
+        rooms.act(data.code, data.seat, payload.action);
+        broadcast(data.code);
+        ack?.({ ok: true });
+      } catch (err) {
+        ack?.({ ok: false, error: (err as Error).message });
+      }
+    });
+
+    socket.on('view', (_payload, ack) => {
+      const room = data.code ? rooms.get(data.code) : undefined;
+      if (!room?.state || data.seat == null) {
+        ack?.({ ok: false, error: 'no game' });
+        return;
+      }
+      ack?.({ ok: true, state: viewFor(room.state, data.seat) });
+    });
+  });
+
+  return { app, io, rooms };
+}
+
+export async function startServer(port = Number(process.env.PORT ?? 3000)) {
+  const built = createApp();
+  await built.app.listen({ port, host: '0.0.0.0' });
+  return built;
+}
