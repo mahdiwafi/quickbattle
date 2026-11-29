@@ -82,6 +82,8 @@
   .diceRow { display: flex; gap: 6px; }
   .die { font-size: 40px; line-height: 1; }
   .diceSum { font-size: 12px; color: var(--muted); }
+  .handBar { margin: 8px 6px 0; }
+  .handBar .card { width: 64px; height: 90px; }
   @media (max-width: 900px) {
     main { grid-template-columns: 1fr; }
     .felt { min-height: 520px; }
@@ -135,13 +137,13 @@
         <div class="row" id="myTable" style="justify-content:center"></div>
       </div>
     </div>
+    <section class="handBar">
+      <h2>Your hand <span class="pill" id="handCount"></span></h2>
+      <div class="row" id="myHand" style="justify-content:center; gap:10px"></div>
+    </section>
   </div>
 
   <aside>
-    <section>
-      <h2>Your hand <span class="pill" id="handCount"></span></h2>
-      <div class="row" id="myHand"></div>
-    </section>
     <section>
       <h2>Actions</h2>
       <div class="row" id="actions"></div>
