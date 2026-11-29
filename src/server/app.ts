@@ -22,8 +22,9 @@ export function createApp(opts: AppOptions = {}) {
     root: path.resolve(import.meta.dirname, '../../public'),
     prefix: '/',
     cacheControl: false,
-    setHeaders(res) {
-      res.setHeader('Cache-Control', 'no-cache, max-age=0, must-revalidate');
+    setHeaders(reply) {
+      // @fastify/static v11 passes the Fastify reply, not the raw response.
+      reply.header('Cache-Control', 'no-cache, max-age=0, must-revalidate');
     },
   });
 
