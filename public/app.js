@@ -180,6 +180,17 @@ function render() {
     const pool = selected ? self.hand.filter((c) => c.id === selected) : self.hand;
     return pool.some((c) => c.suit && c.suit === t.card.suit);
   };
+  const healOptions = (t) => self.hand.filter((c) => t.locked
+    ? (c.suit && c.suit === t.card.suit) || (c.kind === 'joker' && c.color === t.card.color)
+    : (c.suit && c.suit === t.card.suit));
+  const pickerHTML = (t) => {
+    const opts = healOptions(t);
+    if (!opts.length) return '';
+    return `<div class="healPicker">${opts
+      .map((c) => `<button class="healOpt" data-heal="${c.id}">${c.kind === 'joker' ? '★' : c.rank}${c.suit ? SUIT[c.suit] : ''}</button>`)
+      .join('')}</div>`;
+  };
+
   $('myTable').innerHTML = self.table.length
     ? self.table.map((t) => {
         const card = cardHTML(t.card, {
@@ -189,12 +200,28 @@ function render() {
           sel: selected === t.card.id,
           healable: canHeal(t),
         });
-        return canHeal(t)
-          ? `<div class="cardWrap">${card}<button class="cardHeal" data-heal-for="${t.card.id}">heal</button></div>`
-          : card;
+        const showHeal = canHeal(t) || healFor === t.card.id;
+        if (!showHeal) return card;
+        const picker = healFor === t.card.id ? pickerHTML(t) : '';
+        return `<div class="cardWrap">${card}<button class="cardHeal" data-heal-for="${t.card.id}">heal</button>${picker}</div>`;
       }).join('')
     : '<span class="empty">nothing set yet — place a card</span>';
 
+  $('myTable').querySelectorAll('[data-heal]').forEach((b) => {
+    b.onclick = (ev) => {
+      ev.stopPropagation();
+      act({ t: 'HEAL', cardId: b.dataset.heal, targetId: healFor });
+      healFor = null;
+    };
+  });
+  $('myTable').querySelectorAll('[data-card]').forEach((el) => {
+    el.ondragover = (ev) => { ev.preventDefault(); };
+    el.ondrop = (ev) => {
+      ev.preventDefault();
+      const id = ev.dataTransfer?.getData('text/plain');
+      if (id) { act({ t: 'HEAL', cardId: id, targetId: el.dataset.card }); healFor = null; }
+    };
+  });
   $('myTable').querySelectorAll('.cardHeal').forEach((b) => {
     b.onclick = (ev) => {
       ev.stopPropagation();
@@ -240,6 +267,8 @@ function render() {
     ? self.hand.map((c) => cardHTML(c, { clickable: true, sel: selected === c.id })).join('')
     : '<span class="empty">empty hand</span>';
   $('myHand').querySelectorAll('[data-card]').forEach((el) => {
+    el.draggable = true;
+    el.ondragstart = (ev) => { ev.dataTransfer?.setData('text/plain', el.dataset.card); };
     el.onclick = () => {
       selected = selected === el.dataset.card ? null : el.dataset.card;
       replacing = false;
@@ -374,7 +403,7 @@ function render() {
     prompts.push('Click an opponent card of the same colour to disable it.');
   }
   if (healFor) {
-    prompts.push('Choose a hand card to heal it with.');
+    prompts.push('Pick one of the cards under the button, or drag a hand card onto it.');
   }
   if (view.pending && view.pendingSeat == null) {
     prompts.push('Resolving…');
