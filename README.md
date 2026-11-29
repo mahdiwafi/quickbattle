@@ -26,11 +26,13 @@ Both tabs now see the live game. Hands are private per tab.
 ```bash
 npm test             # 67 tests: deck, battle, reducer, views, rooms, live sockets
 npm run typecheck    # tsc --noEmit
+npm run fuzz         # 60 random games, checks card conservation and limits
 ```
 
 ## Layout
 
 ```
+tools/fuzz.ts   random-play driver used for invariant checks
 src/            pure engine (no I/O)
   cards.ts rng.ts dice.ts battle.ts types.ts
   state.ts      createGame, boss construction

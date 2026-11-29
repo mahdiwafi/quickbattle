@@ -375,7 +375,6 @@ function apply(s: GameState, action: Action, actor?: number): void {
       return;
     }
     case 'JOKER_STRIKE': {
-      if (s.battle) throw new Error('not while a battle is running');
       const joker = player.hand.find((c) => c.id === action.jokerId);
       if (!joker || joker.kind !== 'joker') throw new Error('not a joker');
       const target = s.players[action.targetSeat];

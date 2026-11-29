@@ -6,7 +6,8 @@
     "test": "node --test test/*.test.ts",
     "dev": "node --watch src/server/index.ts",
     "start": "node src/server/index.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "fuzz": "node tools/fuzz.ts"
   },
   "engines": {
     "node": ">=22.6"
