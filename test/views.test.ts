@@ -39,3 +39,10 @@ test('the view no longer exposes the discard pile contents', () => {
   assert.equal('discardTop' in v, false);
   assert.equal(typeof v.discardCount, 'number');
 });
+
+test('names ride along with the view', () => {
+  const g = createGame('names', 2);
+  const v = viewFor(g, 0, ['Alice', 'Bob']);
+  assert.equal(v.players[0].name, 'Alice');
+  assert.equal(v.players[1].name, 'Bob');
+});

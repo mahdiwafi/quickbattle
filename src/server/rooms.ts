@@ -8,7 +8,14 @@ export interface Room {
   capacity: number;
   /** guestId per seat, null while free. */
   seats: (string | null)[];
+  /** display name per seat, shown on the table. */
+  names: (string | null)[];
   state: GameState | null;
+}
+
+function cleanName(name: string | undefined, fallback: string): string {
+  const trimmed = (name ?? '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 16);
+  return trimmed || fallback;
 }
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -46,6 +53,7 @@ export class Rooms {
       code,
       capacity,
       seats: Array.from({ length: capacity }, () => null),
+      names: Array.from({ length: capacity }, () => null),
       state: null,
     };
     this.rooms.set(code, room);
@@ -53,18 +61,22 @@ export class Rooms {
   }
 
   /** Assign a seat (or reattach a returning guest) and start the game when full. */
-  join(code: string, guestId: string): { room: Room; seat: number } {
+  join(code: string, guestId: string, name?: string): { room: Room; seat: number } {
     const room = this.get(code);
     if (!room) throw new Error('room not found');
 
     const existing = room.seats.indexOf(guestId);
-    if (existing >= 0) return { room, seat: existing };
+    if (existing >= 0) {
+      if (name) room.names[existing] = cleanName(name, `Player ${existing + 1}`);
+      return { room, seat: existing };
+    }
 
     const free = room.seats.indexOf(null);
     if (free < 0) {
       throw new Error(`room is full (${room.seats.length}/${room.seats.length} seats)`);
     }
     room.seats[free] = guestId;
+    room.names[free] = cleanName(name, `Player ${free + 1}`);
 
     if (room.seats.every((s) => s !== null) && !room.state) {
       room.state = createGame(this.seedFor(room.code), room.capacity);
@@ -81,6 +93,7 @@ export class Rooms {
     const seat = room.seats.indexOf(guestId);
     if (seat < 0) return;
     room.seats[seat] = null;
+    room.names[seat] = null;
     if (started) room.state = null; // re-deal when the room refills
     if (room.seats.every((s) => s === null)) this.rooms.delete(room.code);
   }

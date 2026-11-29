@@ -49,19 +49,19 @@ export function createApp(opts: AppOptions = {}) {
     for (const socket of io.sockets.sockets.values()) {
       const data = socket.data as { code?: string; seat?: number };
       if (data.code !== code || data.seat == null) continue;
-      socket.emit('state', viewFor(room.state, data.seat));
+      socket.emit('state', viewFor(room.state, data.seat, room.names));
     }
   }
 
   io.on('connection', (socket) => {
     const data = socket.data as { code?: string; seat?: number; guestId?: string };
 
-    socket.on('room:create', (payload: { capacity?: number; guestId?: string }, ack) => {
+    socket.on('room:create', (payload: { capacity?: number; guestId?: string; name?: string }, ack) => {
       try {
         const capacity = payload?.capacity ?? 2;
         const guestId = payload?.guestId ?? `guest-${socket.id}`;
         const room = rooms.create(capacity);
-        const { seat } = rooms.join(room.code, guestId);
+        const { seat } = rooms.join(room.code, guestId, payload?.name);
         data.code = room.code;
         data.seat = seat;
         data.guestId = guestId;
@@ -72,11 +72,11 @@ export function createApp(opts: AppOptions = {}) {
       }
     });
 
-    socket.on('room:join', (payload: { code?: string; guestId?: string }, ack) => {
+    socket.on('room:join', (payload: { code?: string; guestId?: string; name?: string }, ack) => {
       try {
         if (!payload?.code) throw new Error('code is required');
         const guestId = payload.guestId ?? `guest-${socket.id}`;
-        const { room, seat } = rooms.join(payload.code, guestId);
+        const { room, seat } = rooms.join(payload.code, guestId, payload.name);
         data.code = room.code;
         data.seat = seat;
         data.guestId = guestId;
@@ -85,7 +85,7 @@ export function createApp(opts: AppOptions = {}) {
           ok: true,
           code: room.code,
           seat,
-          state: room.state ? viewFor(room.state, seat) : null,
+          state: room.state ? viewFor(room.state, seat, room.names) : null,
         });
         broadcast(room.code);
       } catch (err) {
@@ -121,7 +121,7 @@ export function createApp(opts: AppOptions = {}) {
         ack?.({ ok: false, error: 'no game' });
         return;
       }
-      ack?.({ ok: true, state: viewFor(room.state, data.seat) });
+      ack?.({ ok: true, state: viewFor(room.state, data.seat, room.names) });
     });
   });
 

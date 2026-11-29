@@ -87,3 +87,20 @@ test('seats stay bound once a move has been made', () => {
   r.release(room.code, 'bob');
   assert.equal(room.seats[1], 'bob', 'mid-game seats stay bound for reconnects');
 });
+
+test('joins carry a display name, released seats drop it', () => {
+  const r = rooms();
+  const room = r.create(2);
+  r.join(room.code, 'alice', 'Alice');
+  r.join(room.code, 'bob', 'Bob');
+  assert.deepEqual(room.names, ['Alice', 'Bob']);
+  r.release(room.code, 'bob');
+  assert.equal(room.names[1], null);
+});
+
+test('a missing name falls back to a seat label', () => {
+  const r = rooms();
+  const room = r.create(3);
+  r.join(room.code, 'a');
+  assert.equal(room.names[0], 'Player 1');
+});

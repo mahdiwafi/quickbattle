@@ -3,6 +3,7 @@ import type { GameState, Pending, TableCard } from '../state.ts';
 
 export interface PlayerView {
   seat: number;
+  name: string | null;
   /** Null for every seat but your own — hands never leave the server. */
   hand: Card[] | null;
   handCount: number;
@@ -40,12 +41,17 @@ export function pendingSeat(p: Pending): number {
   }
 }
 
-export function viewFor(state: GameState, seat: number): GameView {
+export function viewFor(
+  state: GameState,
+  seat: number,
+  names: (string | null)[] = [],
+): GameView {
   const head = state.pending[0] ?? null;
   return {
     seat,
     players: state.players.map((p) => ({
       seat: p.seat,
+      name: names[p.seat] ?? null,
       hand: p.seat === seat ? p.hand : null,
       handCount: p.hand.length,
       table: p.table,

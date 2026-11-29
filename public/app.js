@@ -13,6 +13,8 @@ const SUIT = { S: '♠', H: '♥', D: '♦', C: '♣' };
 const RED = new Set(['H', 'D']);
 const DIE = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
 const rnd = () => 1 + Math.floor(Math.random() * 6);
+const esc = (s) =>
+  String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 function guestId() {
   // sessionStorage is per-tab: two tabs are two players, a refresh keeps the seat.
@@ -22,6 +24,12 @@ function guestId() {
     sessionStorage.setItem('qb-guest', id);
   }
   return id;
+}
+
+function playerName() {
+  const value = $('playerName').value.trim().slice(0, 16);
+  if (value) sessionStorage.setItem('qb-name', value);
+  return value || sessionStorage.getItem('qb-name') || '';
 }
 
 function toast(msg) {
@@ -35,13 +43,12 @@ function toast(msg) {
 const emit = (event, payload) => new Promise((resolve) => socket.emit(event, payload, resolve));
 
 function cardHTML(card, opts = {}) {
-  const { landscape = false, clickable = false, sel = false, healable = false } = opts;
+  const { landscape = false, clickable = false, sel = false, healable = false, size = '' } = opts;
   const red = card.suit && RED.has(card.suit) ? ' red' : '';
   const rank = card.kind === 'joker' ? '★' : card.rank;
   const suit = card.suit ? SUIT[card.suit] : '';
-  const cls = ['card', red, clickable ? 'clickable' : '', landscape ? 'landscape' : '',
-               sel ? 'selected' : '', healable ? 'healable' : '']
-    .filter(Boolean).join(' ');
+  const cls = ['card', red, size, clickable ? 'clickable' : '', landscape ? 'landscape' : '',
+               sel ? 'selected' : '', healable ? 'healable' : ''].filter(Boolean).join(' ');
   return `<div class="${cls}" data-card="${card.id}"><span class="rank">${rank}</span><span class="suit">${suit}</span></div>`;
 }
 
@@ -51,9 +58,12 @@ const others = () => view.players.filter((p) => p.seat !== view.seat);
 const inBattle = () => !!view.battle && view.battle.participants.includes(view.seat);
 const myTurn = () => view.turn === view.seat && view.phase !== 'over';
 const pendingMine = () => !!view.pending && view.pendingSeat === view.seat;
-const canTake = (seat) =>
-  pendingMine() && view.pending?.type === 'take' && view.pending.loser === seat;
+const canTake = (seat) => pendingMine() && view.pending?.type === 'take' && view.pending.loser === seat;
 const canTakeBoss = () => pendingMine() && view.pending?.type === 'bossTake';
+const nameOf = (seat) => {
+  const p = view.players.find((x) => x.seat === seat);
+  return p?.name || `Seat ${seat}`;
+};
 
 async function act(action) {
   const res = await emit('action', { action });
@@ -63,7 +73,7 @@ async function act(action) {
 function targetSelect(seats) {
   if (seats.length < 2) return '';
   return `<select id="targetSel">${seats
-    .map((s) => `<option value="${s}" ${s === targetSeat ? 'selected' : ''}>Seat ${s}</option>`)
+    .map((s) => `<option value="${s}" ${s === targetSeat ? 'selected' : ''}>${esc(nameOf(s))}</option>`)
     .join('')}</select>`;
 }
 
@@ -87,7 +97,7 @@ function render() {
   if (view.phase === 'over') {
     status = view.winner === view.seat
       ? '<span class="badge-turn">you win</span>'
-      : `<span class="badge-danger">seat ${view.winner} wins</span>`;
+      : `<span class="badge-danger">${esc(nameOf(view.winner))} wins</span>`;
   } else if (pendingMine()) {
     status = '<span class="badge-danger">your decision</span>';
   } else if (myTurn() && fighting) {
@@ -95,37 +105,43 @@ function render() {
   } else if (myTurn()) {
     status = '<span class="badge-turn">your turn</span>';
   } else {
-    status = `<span class="pill ${view.phase === 'battle' ? 'turn' : ''}">seat ${view.turn} — ${view.phase}</span>`;
+    status = `<span class="pill ${view.phase === 'battle' ? 'turn' : ''}">${esc(nameOf(view.turn))} — ${view.phase}</span>`;
   }
   $('status').innerHTML = status;
 
-  // opponents
+  // ---- seats around the felt ----
   const opps = others();
-  $('opponents').innerHTML = opps.length
-    ? opps.map((p) => {
-        const turn = view.turn === p.seat && view.phase !== 'over';
-        const cards = p.table.length
-          ? p.table.map((t) => cardHTML(t.card, { landscape: t.landscape, clickable: canTake(p.seat) })).join('')
-          : '<span class="empty">no cards</span>';
-        return `<div class="oppCard" data-seat="${p.seat}">
-          <div class="row" style="justify-content:space-between; margin-bottom:6px">
-            <span class="pill ${turn ? 'turn' : ''}">Seat ${p.seat}${p.eliminated ? ' — out' : ''}${p.shielded ? ' · shielded' : ''}</span>
-            <span class="pill">hand ${p.handCount}</span>
-          </div>
-          <div class="row">${cards}</div>
-        </div>`;
-      }).join('')
-    : '<span class="empty">nobody else</span>';
+  const n = opps.length;
+  $('seats').innerHTML = opps.map((p, i) => {
+    const angle = Math.PI - ((i + 0.5) * Math.PI) / Math.max(n, 1);
+    const left = 50 + 40 * Math.cos(angle);
+    const top = 50 - 34 * Math.sin(angle);
+    const turn = view.turn === p.seat && view.phase !== 'over';
+    const cards = p.table.length
+      ? p.table.map((t) => cardHTML(t.card, {
+          landscape: t.landscape,
+          clickable: canTake(p.seat),
+          size: 'sm',
+        })).join('')
+      : '<span class="empty">—</span>';
+    return `<div class="seat ${turn ? 'isTurn' : ''} ${p.eliminated ? 'isOut' : ''}" style="left:${left}%;top:${top}%">
+      <div class="seatName">${esc(p.name || `Seat ${p.seat}`)}${p.shielded ? ' 🛡' : ''}</div>
+      <div class="seatMeta">hand ${p.handCount}${p.eliminated ? ' · out' : ''}</div>
+      <div class="row seatCards">${cards}</div>
+    </div>`;
+  }).join('');
 
-  $('opponents').querySelectorAll('.oppCard').forEach((el) => {
-    const seat = Number(el.dataset.seat);
+  $('seats').querySelectorAll('.seat').forEach((el, i) => {
+    const seat = opps[i].seat;
     el.querySelectorAll('[data-card]').forEach((c) => {
       c.onclick = () => { if (canTake(seat)) act({ t: 'TAKE', cardId: c.dataset.card }); };
     });
   });
 
-  // my table
-  $('hp').textContent = `${self.table.filter((t) => !t.landscape).length} / ${self.table.length} upright`;
+  // ---- your seat at the bottom ----
+  const hpNow = self.table.filter((t) => !t.landscape).length;
+  $('youName').innerHTML = `${esc(self.name || 'You')} <span class="muted">· ${hpNow}/${self.table.length} upright · seat ${view.seat}</span>`;
+
   const canHeal = (t) => {
     if (!view.battle || !t.landscape) return false;
     const pool = selected ? self.hand.filter((c) => c.id === selected) : self.hand;
@@ -162,7 +178,7 @@ function render() {
     };
   });
 
-  // hand
+  // ---- hand ----
   $('handCount').textContent = `${self.hand.length}/2`;
   $('myHand').innerHTML = self.hand.length
     ? self.hand.map((c) => cardHTML(c, { clickable: true, sel: selected === c.id })).join('')
@@ -175,20 +191,20 @@ function render() {
     };
   });
 
-  // boss
+  // ---- centre ----
   $('boss').innerHTML = view.boss.length
     ? view.boss.map((t) => cardHTML(t.card, { clickable: canTakeBoss() })).join('')
     : '<span class="empty">the boss is gone</span>';
   $('boss').querySelectorAll('[data-card]').forEach((el) => {
     el.onclick = () => { if (canTakeBoss()) act({ t: 'TAKE', cardId: el.dataset.card }); };
   });
-
-  // info
   $('deck').textContent = `deck ${view.deckCount}`;
   $('discard').textContent = `discard ${view.discardCount}`;
-  $('battlePill').textContent = view.battle ? `battle: ${view.battle.participants.join(', ')}` : 'no battle';
+  $('battlePill').textContent = view.battle
+    ? `battle: ${view.battle.participants.map((s) => esc(nameOf(s))).join(', ')}`
+    : 'no battle';
 
-  // actions
+  // ---- actions ----
   const held = self.hand.find((c) => c.id === selected);
   const placeable = !!held && (held.kind === 'num' || held.kind === 'face');
   const count = (p) => p.table.length;
@@ -249,16 +265,16 @@ function render() {
   if ($('reviveNo')) $('reviveNo').onclick = () => act({ t: 'REVIVE', yes: false });
   if ($('skipTake')) $('skipTake').onclick = () => act({ t: 'TAKE', cardId: null });
 
-  // prompts
+  // ---- prompts ----
   const prompts = [];
   if (view.pending && pendingMine()) {
     const p = view.pending;
     if (p.type === 'landscape') prompts.push(`Pick ${p.count} of your cards to turn landscape.`);
-    if (p.type === 'take') prompts.push(`Click a card of seat ${p.loser} to take it.`);
+    if (p.type === 'take') prompts.push(`Click a card of ${esc(nameOf(p.loser))} to take it.`);
     if (p.type === 'bossTake') prompts.push('Click a boss card to take it.');
     if (p.type === 'revive') prompts.push('You were defeated — revive with a joker?');
   } else if (view.pending) {
-    prompts.push(`Waiting on seat ${view.pendingSeat}…`);
+    prompts.push(`Waiting on ${esc(nameOf(view.pendingSeat))}…`);
   } else if (replacing) {
     prompts.push('Click one of your table cards to replace it.');
   } else if (myTurn() && fighting) {
@@ -266,7 +282,7 @@ function render() {
   } else if (myTurn()) {
     const blocked = !view.battle && held && others().filter((p) => !p.eliminated).length > 0 && aliveOthers.length === 0;
     prompts.push(blocked
-      ? 'No legal challenge target: card difference must be at most 1.'
+      ? 'No legal challenge target: table-card difference must be at most 1.'
       : selected ? `Selected ${selected}.` : 'Select a hand card to place, discard, or challenge.');
   }
   $('prompt').innerHTML = prompts.map((p) => `<span class="pill">${p}</span>`).join(' ');
@@ -278,11 +294,9 @@ function render() {
 
 function diceBox(label, d1, d2, suits, state) {
   const cls = state === 'win' ? 'diceBox win' : state === 'lose' ? 'diceBox lose' : 'diceBox';
-  const suitTxt = !suits || suits.length === 0
-    ? 'no activation'
-    : suits.map((x) => SUIT[x]).join(' ');
+  const suitTxt = !suits || suits.length === 0 ? 'no activation' : suits.map((x) => SUIT[x]).join(' ');
   return `<div class="${cls}">
-    <div class="diceLabel">${label}</div>
+    <div class="diceLabel">${esc(label)}</div>
     <div class="diceRow"><span class="die">${DIE[d1]}</span><span class="die">${DIE[d2]}</span></div>
     <div class="diceSum">${d1 + d2} · ${suitTxt}</div>
   </div>`;
@@ -296,9 +310,9 @@ function renderDice() {
   if (ex.id === shownExchange) return;
   shownExchange = ex.id;
 
-  const labelA = ex.aSeat === view.seat ? 'You' : `Seat ${ex.aSeat}`;
+  const labelA = ex.aSeat === view.seat ? 'You' : nameOf(ex.aSeat);
   const labelB = ex.bSeat === 'boss' ? 'Resource enemy'
-    : ex.bSeat === view.seat ? 'You' : `Seat ${ex.bSeat}`;
+    : ex.bSeat === view.seat ? 'You' : nameOf(ex.bSeat);
 
   clearInterval(diceTimer);
   let frame = 0;
@@ -329,15 +343,21 @@ fetch('/version')
 
 socket.on('connect', async () => {
   if (roomCode) {
-    const res = await emit('room:join', { code: roomCode, guestId: guestId() });
+    const res = await emit('room:join', { code: roomCode, guestId: guestId(), name: playerName() });
     if (res?.ok) { view = res.state ?? view; render(); }
   }
 });
 socket.on('state', (v) => { view = v; selected = null; replacing = false; render(); });
 
+$('playerName').value = sessionStorage.getItem('qb-name') ?? '';
+
 $('create').onclick = async () => {
   const capacity = Number($('capacity').value);
-  const res = await emit('room:create', { capacity, guestId: guestId() });
+  const res = await emit('room:create', {
+    capacity,
+    guestId: guestId(),
+    name: playerName(),
+  });
   if (!res?.ok) return toast(res?.error ?? 'could not create');
   roomCode = res.code;
   render();
@@ -345,7 +365,7 @@ $('create').onclick = async () => {
 $('join').onclick = async () => {
   const code = $('joinCode').value.trim().toUpperCase();
   if (!code) return toast('enter a room code');
-  const res = await emit('room:join', { code, guestId: guestId() });
+  const res = await emit('room:join', { code, guestId: guestId(), name: playerName() });
   if (!res?.ok) return toast(res.error);
   roomCode = res.code;
   view = res.state ?? null;
