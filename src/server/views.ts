@@ -35,6 +35,7 @@ export function pendingSeat(p: Pending): number {
   switch (p.type) {
     case 'take':
       return p.winner;
+    case 'brace':
     case 'bossTake':
     case 'revive':
     case 'landscape':

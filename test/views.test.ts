@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame } from '../src/state.ts';
-import { viewFor } from '../src/server/views.ts';
+import { pendingSeat, viewFor } from '../src/server/views.ts';
 
 test('a view exposes only your own hand', () => {
   const g = createGame('view-seed', 3);
@@ -45,4 +45,19 @@ test('names ride along with the view', () => {
   const v = viewFor(g, 0, ['Alice', 'Bob']);
   assert.equal(v.players[0].name, 'Alice');
   assert.equal(v.players[1].name, 'Bob');
+});
+
+test('every pending type reports its owner', () => {
+  const g = createGame('pending-owner', 3);
+  const cases = [
+    { type: 'brace', seat: 1 } as const,
+    { type: 'landscape', seat: 2, count: 1, by: 0 } as const,
+    { type: 'take', winner: 1, loser: 0 } as const,
+    { type: 'bossTake', seat: 2 } as const,
+    { type: 'revive', seat: 0 } as const,
+  ];
+  for (const pending of cases) {
+    g.pending = [pending as never];
+    assert.equal(viewFor(g, 0).pendingSeat, pendingSeat(pending as never));
+  }
 });

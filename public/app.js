@@ -62,6 +62,7 @@ const pendingMine = () => !!view.pending && view.pendingSeat === view.seat;
 const canTake = (seat) => pendingMine() && view.pending?.type === 'take' && view.pending.loser === seat;
 const canTakeBoss = () => pendingMine() && view.pending?.type === 'bossTake';
 const nameOf = (seat) => {
+  if (seat == null) return 'another player';
   const p = view.players.find((x) => x.seat === seat);
   return p?.name || `Seat ${seat}`;
 };
@@ -303,6 +304,9 @@ function render() {
   const prompts = [];
   if (healFor) {
     prompts.push('Choose a hand card to heal it with.');
+  }
+  if (view.pending && view.pendingSeat == null) {
+    prompts.push('Resolving…');
   }
   if (view.pending && pendingMine()) {
     const p = view.pending;
