@@ -322,6 +322,11 @@ function renderDice() {
   }, 55);
 }
 
+fetch('/version')
+  .then((r) => r.json())
+  .then((v) => { $('build').textContent = `build ${v.build}`; })
+  .catch(() => {});
+
 socket.on('connect', async () => {
   if (roomCode) {
     const res = await emit('room:join', { code: roomCode, guestId: guestId() });

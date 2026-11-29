@@ -21,9 +21,15 @@ export function createApp(opts: AppOptions = {}) {
   app.register(fastifyStatic, {
     root: path.resolve(import.meta.dirname, '../../public'),
     prefix: '/',
+    cacheControl: false,
+    setHeaders(res) {
+      res.setHeader('Cache-Control', 'no-cache, max-age=0, must-revalidate');
+    },
   });
 
-  app.get('/healthz', async () => ({ ok: true }));
+  const BUILD = process.env.BUILD_ID ?? 'dev';
+  app.get('/version', async () => ({ build: BUILD }));
+  app.get('/healthz', async () => ({ ok: true, build: BUILD }));
 
   app.get('/rooms/:code', async (req, reply) => {
     const room = rooms.get((req.params as { code: string }).code);
