@@ -61,13 +61,28 @@ export class Rooms {
     if (existing >= 0) return { room, seat: existing };
 
     const free = room.seats.indexOf(null);
-    if (free < 0) throw new Error('room is full');
+    if (free < 0) {
+      throw new Error(`room is full (${room.seats.length}/${room.seats.length} seats)`);
+    }
     room.seats[free] = guestId;
 
     if (room.seats.every((s) => s !== null) && !room.state) {
       room.state = createGame(this.seedFor(room.code), room.capacity);
     }
     return { room, seat: free };
+  }
+
+  /** Free a seat held by a guest who left. Seats only lock once a move is made. */
+  release(code: string, guestId: string): void {
+    const room = this.get(code);
+    if (!room) return;
+    const started = room.state !== null;
+    if (started && room.state!.log.length > 0) return; // game in progress
+    const seat = room.seats.indexOf(guestId);
+    if (seat < 0) return;
+    room.seats[seat] = null;
+    if (started) room.state = null; // re-deal when the room refills
+    if (room.seats.every((s) => s === null)) this.rooms.delete(room.code);
   }
 
   act(code: string, seat: number, action: Action): GameState {

@@ -98,6 +98,16 @@ export function createApp(opts: AppOptions = {}) {
       }
     });
 
+    socket.on('disconnect', () => {
+      if (!data.code || !data.guestId) return;
+      // Only free the seat if no other socket with the same guest is still here.
+      for (const other of io.sockets.sockets.values()) {
+        const d = other.data as { code?: string; guestId?: string };
+        if (d.code === data.code && d.guestId === data.guestId) return;
+      }
+      rooms.release(data.code, data.guestId);
+    });
+
     socket.on('view', (_payload, ack) => {
       const room = data.code ? rooms.get(data.code) : undefined;
       if (!room?.state || data.seat == null) {

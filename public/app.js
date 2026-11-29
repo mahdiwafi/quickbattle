@@ -15,10 +15,11 @@ const DIE = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
 const rnd = () => 1 + Math.floor(Math.random() * 6);
 
 function guestId() {
-  let id = localStorage.getItem('qb-guest');
+  // sessionStorage is per-tab: two tabs are two players, a refresh keeps the seat.
+  let id = sessionStorage.getItem('qb-guest');
   if (!id) {
     id = 'g-' + Math.random().toString(36).slice(2, 10);
-    localStorage.setItem('qb-guest', id);
+    sessionStorage.setItem('qb-guest', id);
   }
   return id;
 }

@@ -55,3 +55,35 @@ test('rooms accept up to 8 seats', () => {
   assert.equal(room.state!.players.length, 8);
   assert.throws(() => r.create(9), /2\.\.8/);
 });
+
+test('a seat is released when the guest leaves before the game starts', () => {
+  const r = rooms();
+  const room = r.create(2);
+  r.join(room.code, 'alice');
+  r.join(room.code, 'bob');
+  assert.throws(() => r.join(room.code, 'carol'), /full/);
+  r.release(room.code, 'bob');
+  assert.equal(room.state, null, 'no moves made, so the deal is reset');
+  const seat = r.join(room.code, 'carol');
+  assert.equal(seat.seat, 1);
+  assert.ok(room.state, 'the room starts once refilled');
+});
+
+test('an empty unstarted room is deleted', () => {
+  const r = rooms();
+  const room = r.create(2);
+  r.join(room.code, 'alice');
+  r.release(room.code, 'alice');
+  assert.equal(r.get(room.code), undefined);
+});
+
+test('seats stay bound once a move has been made', () => {
+  const r = rooms();
+  const room = r.create(2);
+  r.join(room.code, 'alice');
+  r.join(room.code, 'bob');
+  const card = room.state!.players[0].hand[0];
+  r.act(room.code, 0, { t: 'DISCARD_DRAW', cardId: card.id });
+  r.release(room.code, 'bob');
+  assert.equal(room.seats[1], 'bob', 'mid-game seats stay bound for reconnects');
+});
