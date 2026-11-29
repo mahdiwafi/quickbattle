@@ -46,6 +46,20 @@ Both players roll their own 2d6.
 - **Neither activates** → nothing happens, the battle continues.
 - **Several cards can activate at once** — if two upright cards share the rolled number, both suits count and whichever one beats the opponent is the one that mattered. If each player holds a suit that beats the other's, the exchange is a draw.
 
+## Odds (2d6)
+
+Each side rolls its own 2d6 and only the **total** matters, so a card's number is its chance of activating:
+
+| Total | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Ways (of 36) | 1 | 2 | 3 | 4 | 5 | 6 | 5 | 4 | 3 | 2 | 1 |
+| Chance | 3% | 6% | 8% | 11% | 14% | 17% | 14% | 11% | 8% | 6% | 3% |
+
+- **7** is the best table card (17%), then **6** and **8** (14% each).
+- A table of 6-7-8 activates on **16 of 36** rolls (44%).
+- **J = 11** (2/36) and **Q = 12** (1/36) are almost dead as table cards.
+- The resource enemy holds 5/9, 6, 7 and 8 — the best spread in the deck.
+
 ## Weakness chart
 
 | Your suit | Beats |

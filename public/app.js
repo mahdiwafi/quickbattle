@@ -370,6 +370,7 @@ function render() {
   $('prompt').innerHTML = prompts.map((p) => `<span class="pill">${p}</span>`).join(' ');
 
   renderRolls();
+  renderOdds();
   maybeAutoRoll();
   let lastTurn = null;
   $('log').innerHTML = view.log.map((entry) => {
@@ -407,6 +408,26 @@ function logClass(line) {
   if (/challenges|joins the battle|braces/.test(line)) return 'info';
   if (/battle finished/.test(line)) return 'note';
   return '';
+}
+
+const ODDS = { 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 7: 6, 8: 5, 9: 4, 10: 3, 11: 2, 12: 1 };
+
+function renderOdds() {
+  const self = me();
+  const mine = new Set(
+    self.table.filter((t) => !t.landscape && t.card.value != null).map((t) => t.card.value),
+  );
+  const ways = [...mine].reduce((n, v) => n + (ODDS[v] ?? 0), 0);
+  $('oddsChance').textContent = mine.size
+    ? `${ways}/36 · ${Math.round((ways / 36) * 100)}%`
+    : 'no cards';
+  $('odds').innerHTML = Object.entries(ODDS).map(([v, c]) => {
+    const hit = mine.has(Number(v)) ? 'hit' : '';
+    return `<div class="col">
+      <div class="bar ${hit}" style="height:${Math.round((c / 6) * 100)}%" title="${c}/36"></div>
+      <div class="lbl ${hit}">${v}</div>
+    </div>`;
+  }).join('');
 }
 
 function sideLabel(ex, side) {

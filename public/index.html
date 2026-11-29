@@ -100,6 +100,15 @@
   .cardWrap { display: flex; flex-direction: column; align-items: center; gap: 2px; }
   .cardHeal { padding: 1px 6px; font-size: 9px; border-radius: 4px; background: rgba(16,40,26,.9);
               border: 1px solid var(--good); color: #b8f5cf; }
+  .odds { display: flex; align-items: flex-end; gap: 3px; height: 58px; }
+  .odds .col { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; }
+  .odds .bar { background: #26303a; border-radius: 3px 3px 0 0; min-height: 2px; }
+  .odds .bar.hit { background: var(--good); }
+  .odds .lbl { font-size: 9px; text-align: center; color: var(--muted); margin-top: 2px; }
+  .odds .lbl.hit { color: var(--good); }
+  .oddsLegend { font-size: 10px; color: var(--muted); margin-top: 6px; }
+  .oddsLegend .dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: #26303a; margin-right: 4px; }
+  .oddsLegend .dot.hit { background: var(--good); }
   .rollHistory .hit { color: #7ee2a8; }
   .rollHistory .miss { color: var(--muted); }
   .handBar { margin: 8px 6px 0; }
@@ -173,6 +182,11 @@
       <div id="rollBox"></div>
       <div class="pill" id="diceOutcome" style="margin-top:6px"></div>
       <div class="rollHistory" id="rollHistory"></div>
+    </section>
+    <section>
+      <h2>2d6 odds <span class="pill" id="oddsChance"></span></h2>
+      <div class="odds" id="odds"></div>
+      <div class="oddsLegend"><span class="dot hit"></span> totals your table can activate</div>
     </section>
     <section>
       <h2>Actions</h2>

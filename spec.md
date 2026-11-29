@@ -86,6 +86,15 @@ resolve(a, b):
 - J = 11 and Q = 12 only activate on totals of 11 (2/36) and 12 (1/36).
 - No crits, no counters, no priority ladder, no heat.
 
+### 6.1 2d6 distribution
+
+| Total | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Ways | 1 | 2 | 3 | 4 | 5 | 6 | 5 | 4 | 3 | 2 | 1 |
+| % | 3 | 6 | 8 | 11 | 14 | 17 | 14 | 11 | 8 | 6 | 3 |
+
+A card's number *is* its activation chance, so 7 is the premium table card, 6/8 next, and 11/12 are nearly dead. The UI shows this distribution with the totals your own table covers highlighted.
+
 ## 7. Weakness matrix
 
 ```
