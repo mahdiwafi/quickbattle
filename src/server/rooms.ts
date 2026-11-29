@@ -103,7 +103,7 @@ export class Rooms {
     if (!room) throw new Error('room not found');
     if (!room.state) throw new Error('the game has not started yet');
     if (room.seats[seat] === null) throw new Error('seat is empty');
-    room.state = reduce(room.state, action);
+    room.state = reduce(room.state, action, seat);
     return room.state;
   }
 }

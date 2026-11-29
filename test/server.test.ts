@@ -88,7 +88,7 @@ test('an out-of-turn action is rejected with a message', async (t) => {
 
   const bad = await ask(b, 'action', { action: { t: 'DRAW' } });
   assert.equal(bad.ok, false);
-  assert.match(bad.error, /hand is full/);
+  assert.match(bad.error, /not your turn/);
 });
 
 test('a 4-seat room fills and every client keeps its own hand private', async (t) => {

@@ -28,6 +28,8 @@
 2. **Draw 1** — only if your hand has fewer than 2 cards.
 3. **Discard 1, draw 1.**
 4. **Challenge a player** — discard 1. You may only challenge someone whose **number of table cards** is within **1** of yours.
+
+   **Brace:** the challenged player may then move cards from their hand onto the table — filling empty slots, or, if the table is already full, replacing one card (the replaced card goes to the discard pile). They choose when they are done, and only then does the battle begin.
 5. **Challenge the resource enemy** — discard 1.
 6. **Join a battle** — discard 2.
 
@@ -64,6 +66,7 @@ When all of a player's cards are landscape, that player is defeated.
 
 - The winner takes one of the defeated player's cards onto their own table.
 - If the defeated player holds a Joker, they may discard it to revive: all their cards turn upright, and the Joker leaves the game. **A revived player is protected** — nobody may challenge them until the end of their next turn.
+- A player with no Joker is simply out — they are never asked about a revive they cannot make.
 - Otherwise they are out of the game.
 - **When a battle ends, every landscape card still on the table turns upright again** — damage only lasts for that battle.
 

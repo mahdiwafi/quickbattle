@@ -173,6 +173,10 @@ function render() {
         const held = self.hand.find((c) => c.id === selected);
         if (held) { act({ t: 'HEAL', cardId: selected, targetId: el.dataset.card }); return; }
       }
+      if (view.pending?.type === 'brace' && pendingMine() && selected && self.table.length >= 4) {
+        act({ t: 'BRACE', cardId: selected, replaceId: el.dataset.card });
+        return;
+      }
       selected = selected === el.dataset.card ? null : el.dataset.card;
       render();
     };
@@ -221,6 +225,10 @@ function render() {
   if (pendingMine() && (view.pending.type === 'take' || view.pending.type === 'bossTake')) {
     buttons.push('<button id="skipTake">Skip taking a card</button>');
   }
+  if (pendingMine() && view.pending.type === 'brace') {
+    buttons.push(`<button id="bracePlace" ${!placeable || self.table.length >= 4 ? 'disabled' : ''}>Place from hand</button>`);
+    buttons.push('<button id="braceDone">Done</button>');
+  }
 
   if (!view.pending && myTurn() && !fighting) {
     buttons.push(`<button id="draw" ${self.hand.length >= 2 ? 'disabled' : ''}>Draw</button>`);
@@ -264,6 +272,8 @@ function render() {
   if ($('reviveYes')) $('reviveYes').onclick = () => act({ t: 'REVIVE', yes: true });
   if ($('reviveNo')) $('reviveNo').onclick = () => act({ t: 'REVIVE', yes: false });
   if ($('skipTake')) $('skipTake').onclick = () => act({ t: 'TAKE', cardId: null });
+  if ($('bracePlace')) $('bracePlace').onclick = () => act({ t: 'BRACE', cardId: selected });
+  if ($('braceDone')) $('braceDone').onclick = () => act({ t: 'DONE_BRACING' });
 
   // ---- prompts ----
   const prompts = [];
@@ -273,6 +283,9 @@ function render() {
     if (p.type === 'take') prompts.push(`Click a card of ${esc(nameOf(p.loser))} to take it.`);
     if (p.type === 'bossTake') prompts.push('Click a boss card to take it.');
     if (p.type === 'revive') prompts.push('You were defeated — revive with a joker?');
+    if (p.type === 'brace') prompts.push(self.table.length >= 4
+      ? 'You were challenged — select a hand card and click a table card to replace it, then Done.'
+      : 'You were challenged — place cards from your hand, then Done.');
   } else if (view.pending) {
     prompts.push(`Waiting on ${esc(nameOf(view.pendingSeat))}…`);
   } else if (replacing) {

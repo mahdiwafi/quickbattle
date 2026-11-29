@@ -17,15 +17,21 @@ export type Action =
   | { t: 'CHALLENGE_BOSS'; cardId: string }
   | { t: 'JOIN_BATTLE'; cardIds: [string, string] }
   | { t: 'EXCHANGE'; target: number }
+  | { t: 'BRACE'; cardId: string; replaceId?: string }
+  | { t: 'DONE_BRACING' }
   | { t: 'CHOOSE_LANDSCAPE'; cardId: string }
   | { t: 'TAKE'; cardId: string | null }
   | { t: 'REVIVE'; yes: boolean }
   | { t: 'HEAL'; cardId: string; targetId: string };
 
-export function reduce(state: GameState, action: Action): GameState {
+export function reduce(state: GameState, action: Action, actor?: number): GameState {
   const s = structuredClone(state);
-  apply(s, action);
+  apply(s, action, actor);
   return s;
+}
+
+function pendingOwner(p: { type: string; seat?: number; winner?: number }): number {
+  return p.type === 'take' ? (p.winner as number) : (p.seat as number);
 }
 
 // ---------------------------------------------------------------- helpers
@@ -113,6 +119,31 @@ function maybeFinish(s: GameState): void {
 function applyPending(s: GameState, action: Action): void {
   const p = s.pending[0];
 
+  if (p.type === 'brace') {
+    if (action.t === 'DONE_BRACING') {
+      s.pending.shift();
+      maybeFinish(s);
+      return;
+    }
+    if (action.t !== 'BRACE') throw new Error('place cards from your hand, or finish bracing');
+    const player = s.players[p.seat];
+    const card = player.hand.find((c) => c.id === action.cardId);
+    if (!card) throw new Error('card not in hand');
+    if (card.kind !== 'num' && card.kind !== 'face') throw new Error('card cannot be placed');
+    let replaced: TableCard | undefined;
+    if (player.table.length >= 4) {
+      if (!action.replaceId) throw new Error('table is full: choose a card to replace');
+      const i = player.table.findIndex((t) => t.card.id === action.replaceId);
+      if (i < 0) throw new Error('invalid replace target');
+      replaced = player.table.splice(i, 1)[0];
+    }
+    player.hand.splice(player.hand.indexOf(card), 1);
+    player.table.push({ card, landscape: false });
+    if (replaced) s.discard.push(replaced.card);
+    s.log.push(`seat ${p.seat} braces by placing a card${replaced ? ' (replacing one)' : ''}`);
+    return;
+  }
+
   if (p.type === 'landscape') {
     if (action.t !== 'CHOOSE_LANDSCAPE') throw new Error('must choose a landscape card');
     const player = s.players[p.seat];
@@ -140,6 +171,14 @@ function applyPending(s: GameState, action: Action): void {
       s.log.push(`seat ${p.winner} takes a card from seat ${p.loser}`);
     }
     s.pending.shift();
+    // only ask about a revive if there is actually a joker to spend
+    const loser = s.players[p.loser];
+    if (loser.hand.some((c) => c.kind === 'joker')) {
+      queue(s, { type: 'revive', seat: p.loser });
+    } else {
+      loser.eliminated = true;
+      s.log.push(`seat ${p.loser} is eliminated`);
+    }
     maybeFinish(s);
     return;
   }
@@ -182,8 +221,15 @@ function checkDefeat(s: GameState, seat: number, by: number): void {
   if (s.battle) s.battle.status = 'finished';
   if (by >= 0 && !s.players[by].eliminated) {
     queue(s, { type: 'take', winner: by, loser: seat });
+  } else {
+    // no winner to take a card (e.g. the boss), so settle the revive now
+    const loser = s.players[seat];
+    if (loser.hand.some((c) => c.kind === 'joker')) {
+      queue(s, { type: 'revive', seat });
+    } else {
+      loser.eliminated = true;
+    }
   }
-  queue(s, { type: 'revive', seat });
   s.log.push(`seat ${seat} defeated`);
 }
 
@@ -226,18 +272,23 @@ function doExchange(s: GameState, actor: number, target: number): void {
 
 // ---------------------------------------------------------------- actions
 
-function apply(s: GameState, action: Action): void {
+function apply(s: GameState, action: Action, actor?: number): void {
   if (s.phase === 'over') throw new Error('game is over');
 
   if (s.pending.length > 0) {
+    const owner = pendingOwner(s.pending[0]);
+    if (actor != null && actor !== owner) throw new Error('not your decision to make');
     applyPending(s, action);
     return;
   }
 
   if (action.t === 'HEAL') {
-    heal(s, action);
+    if (actor != null && !s.players[actor]) throw new Error('unknown seat');
+    heal(s, action, actor);
     return;
   }
+
+  if (actor != null && actor !== s.turn) throw new Error('not your turn');
 
   const player = current(s);
   const inBattle =
@@ -302,6 +353,7 @@ function apply(s: GameState, action: Action): void {
         status: 'halted',
       };
       s.log.push(`seat ${player.seat} challenges seat ${target.seat}`);
+      queue(s, { type: 'brace', seat: target.seat });
       maybeFinish(s);
       return;
     }
@@ -329,9 +381,10 @@ function apply(s: GameState, action: Action): void {
   }
 }
 
-function heal(s: GameState, action: Extract<Action, { t: 'HEAL' }>): void {
+function heal(s: GameState, action: Extract<Action, { t: 'HEAL' }>, actor?: number): void {
   if (!s.battle) throw new Error('healing only happens during a battle');
   const player = s.players.find((p) =>
+    (actor == null || p.seat === actor) &&
     p.hand.some((c) => c.id === action.cardId) &&
     p.table.some((t) => t.card.id === action.targetId),
   );

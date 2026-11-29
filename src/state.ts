@@ -21,6 +21,7 @@ export interface Battle {
 }
 
 export type Pending =
+  | { type: 'brace'; seat: number }
   | { type: 'landscape'; seat: number; count: number; by: number }
   | { type: 'take'; winner: number; loser: number }
   | { type: 'bossTake'; seat: number }

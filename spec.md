@@ -54,7 +54,7 @@ Exactly one **phase** per turn:
 | `PLACE` | — | hand → table (replace one of your cards if the table is full), then draw 1 |
 | `DRAW` | — | draw 1 (only if hand < 2) |
 | `DISCARD_DRAW` | — | discard 1, draw 1 |
-| `CHALLENGE_PLAYER` | discard 1 | starts a battle vs a chosen player |
+| `CHALLENGE_PLAYER` | discard 1 | starts a battle vs a chosen player, then the target braces |
 | `CHALLENGE_BOSS` | discard 1 | starts a battle vs the resource enemy |
 | `JOIN_BATTLE` | discard 2 | enters the live battle (§8) |
 
