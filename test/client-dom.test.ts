@@ -130,7 +130,6 @@ test('taking a card with a full hand asks for a replacement', async () => {
   ];
   state.players[1].table = [{ card: card('C9'), landscape: true }];
   state.pending = [{ type: 'take', winner: 0, loser: 1 }];
-  state.pendingSeat = 0;
   app.__setView(viewFor(state, 0, ['Ana', 'Ben']));
 
   // first click on the card to take
