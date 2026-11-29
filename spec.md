@@ -1,7 +1,7 @@
 # QuickBattle — spec.md
 
 Status: **v2.0 draft** — mechanics rebuilt from the ground up. Supersedes all v0.x content.
-2–6 players, turn-based, browser. Server-authoritative.
+2–8 players, turn-based, browser. Server-authoritative.
 Targets: Vercel (web) + Northflank (game server) + Neon (DB).
 
 ---

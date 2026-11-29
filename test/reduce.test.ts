@@ -222,3 +222,29 @@ test('the last exchange is recorded for the UI (dice + suits)', () => {
   assert.equal(ex.outcome, 'a');
   assert.equal(ex.id, 1);
 });
+
+test('an 8-seat game deals and conserves cards', () => {
+  const g = createGame('eight', 8);
+  assert.equal(g.players.length, 8);
+  assert.equal(g.players.every((p) => p.hand.length === 2), true);
+  const total = g.players.flatMap((p) => p.hand).length + g.deck.length + g.boss.length;
+  assert.equal(total, 54);
+  assert.ok(g.deck.length > 0, 'the deck still has cards to draw');
+});
+
+test('the public log never names a hidden card', () => {
+  const g = createGame('privacy', 2);
+  hand(g.players[0], ['S2', 'H3']);
+  g.deck.unshift(card('D4'));
+  const s = play(g, { t: 'DISCARD_DRAW', cardId: 'S2' });
+  const text = s.log.join('\n');
+  assert.equal(text.includes('S2'), false, 'discarded card must stay hidden');
+  assert.equal(text.includes('D4'), false, 'drawn card must stay hidden');
+});
+
+test('the challenge cost is not named in the log', () => {
+  const g = createGame('privacy-2', 2);
+  hand(g.players[0], ['S2', 'H3']);
+  const s = play(g, { t: 'CHALLENGE_PLAYER', cardId: 'S2', target: 1 });
+  assert.equal(s.log.join('\n').includes('S2'), false);
+});

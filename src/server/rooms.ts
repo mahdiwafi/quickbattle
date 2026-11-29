@@ -39,7 +39,7 @@ export class Rooms {
   }
 
   create(capacity: number): Room {
-    if (capacity < 2 || capacity > 6) throw new Error('capacity must be 2..6');
+    if (capacity < 2 || capacity > 8) throw new Error('capacity must be 2..8');
     let code = randomCode(this.rand);
     while (this.rooms.has(code)) code = randomCode(this.rand);
     const room: Room = {

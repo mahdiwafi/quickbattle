@@ -119,7 +119,7 @@ function applyPending(s: GameState, action: Action): void {
     if (!target) throw new Error('invalid landscape target');
     target.landscape = true;
     p.count -= 1;
-    s.log.push(`seat ${p.seat}: ${target.card.id} -> landscape`);
+    s.log.push(`seat ${p.seat}: a card turns landscape`);
     if (p.count === 0) {
       s.pending.shift();
       checkDefeat(s, p.seat, p.by);
@@ -136,7 +136,7 @@ function applyPending(s: GameState, action: Action): void {
       if (i < 0) throw new Error('invalid take target');
       const [taken] = loser.table.splice(i, 1);
       giveCard(s, s.players[p.winner], taken.card);
-      s.log.push(`seat ${p.winner} takes ${taken.card.id}`);
+      s.log.push(`seat ${p.winner} takes a card from seat ${p.loser}`);
     }
     s.pending.shift();
     maybeFinish(s);
@@ -150,7 +150,7 @@ function applyPending(s: GameState, action: Action): void {
       if (i < 0) throw new Error('invalid boss card');
       const [taken] = s.boss.splice(i, 1);
       giveCard(s, s.players[p.seat], taken.card);
-      s.log.push(`seat ${p.seat} takes ${taken.card.id} from the boss`);
+      s.log.push(`seat ${p.seat} takes a card from the boss`);
     }
     s.pending.shift();
     maybeFinish(s);
@@ -257,14 +257,14 @@ function apply(s: GameState, action: Action): void {
       if (player.table.length >= 4) throw new Error('table is full');
       player.table.push({ card, landscape: false });
       const drawn = drawIntoHand(s, player);
-      s.log.push(`seat ${player.seat} places ${card.id}${drawn ? ` and draws ${drawn.id}` : ''}`);
+      s.log.push(`seat ${player.seat} places a card${drawn ? ' and draws 1' : ''}`);
       maybeFinish(s);
       return;
     }
     case 'DRAW': {
       if (player.hand.length >= 2) throw new Error('hand is full');
       const drawn = drawIntoHand(s, player);
-      s.log.push(`seat ${player.seat} draws ${drawn?.id ?? 'nothing'}`);
+      s.log.push(`seat ${player.seat} draws${drawn ? '' : ' nothing'}`);
       maybeFinish(s);
       return;
     }
@@ -272,7 +272,7 @@ function apply(s: GameState, action: Action): void {
       const card = removeFromHand(player, action.cardId);
       s.discard.push(card);
       const drawn = drawIntoHand(s, player);
-      s.log.push(`seat ${player.seat} discards ${card.id}, draws ${drawn?.id ?? 'nothing'}`);
+      s.log.push(`seat ${player.seat} discards a card${drawn ? ' and draws 1' : ''}`);
       maybeFinish(s);
       return;
     }
@@ -288,7 +288,7 @@ function apply(s: GameState, action: Action): void {
         initiator: player.seat,
         status: 'halted',
       };
-      s.log.push(`seat ${player.seat} challenges seat ${target.seat} (cost ${card.id})`);
+      s.log.push(`seat ${player.seat} challenges seat ${target.seat}`);
       maybeFinish(s);
       return;
     }
@@ -297,7 +297,7 @@ function apply(s: GameState, action: Action): void {
       if (s.boss.length === 0) throw new Error('the boss is gone');
       const card = removeFromHand(player, action.cardId);
       s.discard.push(card);
-      s.log.push(`seat ${player.seat} challenges the boss (cost ${card.id})`);
+      s.log.push(`seat ${player.seat} challenges the boss`);
       bossFight(s, player);
       return;
     }
@@ -329,7 +329,7 @@ function heal(s: GameState, action: Extract<Action, { t: 'HEAL' }>): void {
   if (!card.suit || card.suit !== target.card.suit) throw new Error('suit mismatch');
   target.landscape = false;
   s.discard.push(card);
-  s.log.push(`seat ${player.seat} heals ${target.card.id} with ${card.id}`);
+  s.log.push(`seat ${player.seat} heals a card`);
   // healing is free: no pending, no turn change
 }
 

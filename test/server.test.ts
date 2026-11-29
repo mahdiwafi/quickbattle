@@ -90,3 +90,38 @@ test('an out-of-turn action is rejected with a message', async (t) => {
   assert.equal(bad.ok, false);
   assert.match(bad.error, /hand is full/);
 });
+
+test('a 4-seat room fills and every client keeps its own hand private', async (t) => {
+  let n = 0;
+  const rooms = new Rooms({ seed: () => 'four-seat', rand: () => (n++ % 50) / 50 });
+  const { app, io } = createApp({ rooms });
+  await app.listen({ port: 0, host: '127.0.0.1' });
+  const addr = app.server.address();
+  assert.ok(addr && typeof addr === 'object');
+  const url = `http://127.0.0.1:${addr.port}`;
+
+  const clients = [0, 1, 2, 3].map(() =>
+    client(url, { transports: ['websocket'], forceNew: true }),
+  );
+  t.after(() => {
+    clients.forEach((c) => c.close());
+    io.close();
+    app.close();
+  });
+  await Promise.all(clients.map((c) => new Promise((r) => c.on('connect', r))));
+
+  const created = await ask(clients[0], 'room:create', { capacity: 4, guestId: 'p0' });
+  assert.equal(created.ok, true);
+
+  let last = null;
+  for (let i = 1; i < 4; i++) {
+    last = await ask(clients[i], 'room:join', { code: created.code, guestId: `p${i}` });
+    assert.equal(last.ok, true);
+    assert.equal(last.seat, i);
+  }
+  assert.equal(last.state.players.length, 4);
+
+  const views = last.state.players.map((p: any) => p.hand);
+  assert.equal(views.filter((h: any) => h === null).length, 3, 'three hands hidden');
+  assert.equal(views.filter((h: any) => Array.isArray(h)).length, 1, 'only your own hand');
+});

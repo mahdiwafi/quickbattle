@@ -25,24 +25,26 @@
   .card.clickable:hover { outline-color: var(--accent); }
   .card.selected { outline: 2px solid var(--accent); transform: translateY(-4px); }
   .card.landscape { transform: rotate(90deg) scale(.82); margin: 0 10px; opacity: .65; }
-  .card.landscape.selected { outline-color: var(--accent); }
   .card .rank { font-size: 20px; }
   .card .suit { font-size: 18px; align-self: flex-end; }
+  .oppCard .card { width: 42px; height: 60px; padding: 4px; }
+  .oppCard .card .rank { font-size: 15px; }
+  .oppCard .card .suit { font-size: 13px; }
   .card.hidden { background: repeating-linear-gradient(45deg, #222b34, #222b34 6px, #1a222a 6px, #1a222a 12px); border-color: #333f4b; }
-  .card .badge { position: absolute; top: 4px; right: 6px; font-size: 9px; color: #666; }
   .empty { color: var(--muted); font-style: italic; }
   button { background: #222b34; color: var(--text); border: 1px solid #39434f; border-radius: 8px; padding: 7px 11px; cursor: pointer; }
   button:hover:not(:disabled) { border-color: var(--accent); }
   button:disabled { opacity: .4; cursor: not-allowed; }
   input, select { background: #0f1216; color: var(--text); border: 1px solid #39434f; border-radius: 8px; padding: 7px 10px; }
-  .log { font-family: ui-monospace, monospace; font-size: 11px; color: var(--muted); max-height: 220px; overflow: auto; white-space: pre-wrap; }
+  .log { font-family: ui-monospace, monospace; font-size: 11px; color: var(--muted); max-height: 240px; overflow: auto; white-space: pre-wrap; }
   .badge-turn { color: var(--good); font-weight: 600; }
   .badge-danger { color: var(--bad); font-weight: 600; }
   .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #2b1d1d; border: 1px solid var(--bad); color: #ffd7d5; padding: 9px 14px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; }
   .toast.show { opacity: 1; }
-  .lobby { max-width: 420px; margin: 60px auto; }
+  .lobby { max-width: 460px; margin: 60px auto; }
   .pill { border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; font-size: 11px; color: var(--muted); }
   .pill.you { border-color: var(--accent); color: var(--accent); }
+  .pill.turn { border-color: var(--good); color: var(--good); }
   .diceBox { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; min-width: 158px; background: #12171c; }
   .diceBox.win { border-color: var(--good); box-shadow: 0 0 0 1px rgba(63,185,80,.25) inset; }
   .diceBox.lose { border-color: #3a2a2a; }
@@ -50,7 +52,8 @@
   .diceRow { display: flex; gap: 6px; }
   .die { font-size: 42px; line-height: 1; }
   .diceSum { font-size: 12px; color: var(--muted); margin-top: 2px; }
-  .diceSum .suit { font-size: 16px; }
+  #opponents { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+  .oppCard { border: 1px solid var(--line); border-radius: 8px; padding: 8px; background: #12171c; }
 </style>
 </head>
 <body>
@@ -64,21 +67,27 @@
   <section>
     <h2>Start or join</h2>
     <div class="row" style="margin-bottom:10px">
-      <button id="create">Create room (2 players)</button>
+      <label class="pill">seats
+        <select id="capacity">
+          <option>2</option><option>3</option><option>4</option>
+          <option>5</option><option>6</option><option>7</option><option>8</option>
+        </select>
+      </label>
+      <button id="create">Create room</button>
     </div>
     <div class="row">
       <input id="joinCode" placeholder="room code" maxlength="5" style="text-transform:uppercase; width:120px" />
       <button id="join">Join</button>
     </div>
-    <p class="empty" style="margin-top:12px">Open a second tab and join with the code to play both sides.</p>
+    <p class="empty" style="margin-top:12px">Open another tab (or send the link + code to friends) to fill the seats.</p>
   </section>
 </div>
 
 <main id="game" style="display:none">
   <div style="display:grid; gap:12px">
     <section>
-      <h2 id="oppTitle">Opponent</h2>
-      <div class="row" id="oppTable"></div>
+      <h2>Opponents</h2>
+      <div id="opponents"></div>
     </section>
     <section>
       <h2>Your table — <span id="hp"></span></h2>
@@ -111,7 +120,6 @@
         <span class="pill" id="discard">discard</span>
         <span class="pill" id="battlePill">battle</span>
       </div>
-      <div class="row" id="discardTop" style="margin-top:8px"></div>
     </section>
     <section>
       <h2>Log</h2>

@@ -1,6 +1,6 @@
 # QuickBattle — How to play
 
-2–6 players. Last player standing wins.
+2–8 players. Last player standing wins.
 
 ## Setup
 

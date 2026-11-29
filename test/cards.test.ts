@@ -61,5 +61,5 @@ test('drawing reshuffles the discard pile when the draw pile is empty', () => {
 
 test('player count is bounded', () => {
   assert.throws(() => setupMatch(makeRng(1), 1));
-  assert.throws(() => setupMatch(makeRng(1), 7));
+  assert.throws(() => setupMatch(makeRng(1), 9));
 });

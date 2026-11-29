@@ -15,7 +15,6 @@ export interface GameView {
   players: PlayerView[];
   deckCount: number;
   discardCount: number;
-  discardTop: Card | null;
   boss: TableCard[];
   battle: GameState['battle'];
   turn: number;
@@ -53,7 +52,6 @@ export function viewFor(state: GameState, seat: number): GameView {
     })),
     deckCount: state.deck.length,
     discardCount: state.discard.length,
-    discardTop: state.discard.at(-1) ?? null,
     boss: state.boss,
     battle: state.battle,
     turn: state.turn,

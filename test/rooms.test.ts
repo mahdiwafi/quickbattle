@@ -46,3 +46,12 @@ test('actions are applied for the acting seat only', () => {
   assert.notEqual(after, before);
   assert.throws(() => r.act(room.code, 1, { t: 'DRAW' }), /hand is full|not legal/);
 });
+
+test('rooms accept up to 8 seats', () => {
+  const r = rooms();
+  const room = r.create(8);
+  for (let i = 0; i < 8; i++) r.join(room.code, `p${i}`);
+  assert.ok(room.state);
+  assert.equal(room.state!.players.length, 8);
+  assert.throws(() => r.create(9), /2\.\.8/);
+});
