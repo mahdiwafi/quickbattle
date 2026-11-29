@@ -67,10 +67,22 @@ export function createApp(opts: AppOptions = {}) {
   io.on('connection', (socket) => {
     const data = socket.data as { code?: string; seat?: number; guestId?: string };
 
+    /** Leaving for another room must not leave a ghost seat behind. */
+    function leaveCurrentRoom(exceptCode?: string): void {
+      if (!data.code || data.code === exceptCode) return;
+      const old = data.code;
+      socket.leave(old);
+      if (data.guestId) rooms.release(old, data.guestId);
+      data.code = undefined;
+      data.seat = undefined;
+      broadcast(old);
+    }
+
     socket.on('room:create', (payload: { capacity?: number; guestId?: string; name?: string }, ack) => {
       try {
         const capacity = payload?.capacity ?? 2;
         const guestId = payload?.guestId ?? `guest-${socket.id}`;
+        leaveCurrentRoom();
         const room = rooms.create(capacity);
         const { seat } = rooms.join(room.code, guestId, payload?.name);
         data.code = room.code;
@@ -87,6 +99,7 @@ export function createApp(opts: AppOptions = {}) {
       try {
         if (!payload?.code) throw new Error('code is required');
         const guestId = payload.guestId ?? `guest-${socket.id}`;
+        leaveCurrentRoom(String(payload.code).toUpperCase());
         const { room, seat } = rooms.join(payload.code, guestId, payload.name);
         data.code = room.code;
         data.seat = seat;
