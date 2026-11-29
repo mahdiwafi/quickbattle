@@ -691,3 +691,34 @@ test('a revived player with no cards cannot be challenged until they rebuild', (
   const s = reduce(g, { t: 'PLACE', cardId: 'D4' }, 0);
   assert.equal(s.players[0].table.length, 1);
 });
+
+test('illegal actions throw and never mutate the input state', () => {
+  const g = createGame('negative', 2);
+  hand(g.players[0], ['JOKER_RED', 'S2']);
+  const snapshot = JSON.stringify(g);
+  const attempts: [Action, RegExp][] = [
+    [{ t: 'PLACE', cardId: 'JOKER_RED' }, /cannot be placed/],
+    [{ t: 'JOIN_BATTLE', cardIds: ['JOKER_RED', 'S2'] }, /no battle to join/],
+    [{ t: 'EXCHANGE', target: 1 }, /not legal/],
+    [{ t: 'HEAL', cardId: 'S2', targetId: 'nope' }, /invalid heal/],
+    [{ t: 'TAKE', cardId: null }, /not legal/],
+    [{ t: 'BRACE', cardId: 'S2' }, /not legal/],
+    [{ t: 'DONE_BRACING' }, /not legal/],
+  ];
+  for (const [action, pattern] of attempts) {
+    assert.throws(() => reduce(g, action), pattern, action.t);
+    assert.equal(JSON.stringify(g), snapshot, `${action.t} must not mutate`);
+  }
+});
+
+test('challenging the boss is refused once it is gone', () => {
+  const g = createGame('no-boss', 2);
+  hand(g.players[0], ['S2', 'H3']);
+  g.boss = [];
+  assert.throws(() => play(g, { t: 'CHALLENGE_BOSS', cardId: 'S2' }), /boss is gone/);
+});
+
+test('a non-integer player count is refused', () => {
+  assert.throws(() => createGame('count', 2.5), /whole number/);
+  assert.throws(() => createGame('count', Number.NaN), /whole number/);
+});

@@ -116,3 +116,18 @@ test('abandoned rooms are swept once they age out', () => {
   assert.equal(r.get(old.code), undefined, 'stale room dropped on the next create');
   assert.ok(r.get(fresh.code));
 });
+
+test('capacities must be whole numbers in range', () => {
+  const r = rooms();
+  assert.throws(() => r.create(2.5), /whole number/);
+  assert.throws(() => r.create(Number.NaN), /whole number/);
+  assert.throws(() => r.create(1), /whole number/);
+  assert.throws(() => r.create(9), /whole number/);
+});
+
+test('lookups tolerate junk codes', () => {
+  const r = rooms();
+  assert.equal(r.get(undefined as never), undefined);
+  assert.equal(r.get(42 as never), undefined);
+  assert.equal(r.get('nope'), undefined);
+});

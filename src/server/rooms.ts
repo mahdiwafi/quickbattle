@@ -50,6 +50,7 @@ export class Rooms {
   }
 
   get(code: string): Room | undefined {
+    if (typeof code !== 'string') return undefined;
     return this.rooms.get(code.toUpperCase());
   }
 
@@ -63,7 +64,9 @@ export class Rooms {
 
   create(capacity: number): Room {
     this.sweep();
-    if (capacity < 2 || capacity > 8) throw new Error('capacity must be 2..8');
+    if (!Number.isInteger(capacity) || capacity < 2 || capacity > 8) {
+      throw new Error('capacity must be a whole number 2..8');
+    }
     let code = randomCode(this.rand);
     while (this.rooms.has(code)) code = randomCode(this.rand);
     const room: Room = {

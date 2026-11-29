@@ -85,7 +85,9 @@ export function buildBoss(deck: Card[], rand: Rng): { boss: Card[]; rest: Card[]
 }
 
 export function createGame(seed: string | number, playerCount: number): GameState {
-  if (playerCount < 2 || playerCount > 8) throw new Error('playerCount must be 2..8');
+  if (!Number.isInteger(playerCount) || playerCount < 2 || playerCount > 8) {
+    throw new Error('playerCount must be a whole number 2..8');
+  }
   const rng = seedRng(seed);
   const rand = rngFn(rng);
 

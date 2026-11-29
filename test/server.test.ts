@@ -125,3 +125,32 @@ test('a 4-seat room fills and every client keeps its own hand private', async (t
   assert.equal(views.filter((h: any) => h === null).length, 3, 'three hands hidden');
   assert.equal(views.filter((h: any) => Array.isArray(h)).length, 1, 'only your own hand');
 });
+
+test('a disconnect before the first move sends the room back to waiting', async (t) => {
+  let n = 0;
+  const rooms = new Rooms({ seed: () => 'waiting-seat', rand: () => (n++ % 50) / 50 });
+  const { app, io } = createApp({ rooms });
+  await app.listen({ port: 0, host: '127.0.0.1' });
+  const addr = app.server.address();
+  assert.ok(addr && typeof addr === 'object');
+  const url = `http://127.0.0.1:${addr.port}`;
+
+  const a = client(url, { transports: ['websocket'], forceNew: true });
+  const b = client(url, { transports: ['websocket'], forceNew: true });
+  t.after(() => {
+    a.close();
+    b.close();
+    io.close();
+    app.close();
+  });
+  await Promise.all([new Promise<void>((r) => a.on('connect', () => r())), new Promise<void>((r) => b.on('connect', () => r()))]);
+
+  const created = await ask(a, 'room:create', { capacity: 2, guestId: 'a' });
+  const joined = await ask(b, 'room:join', { code: created.code, guestId: 'b' });
+  assert.ok(joined.state, 'the game starts when full');
+
+  const waiting = new Promise<any>((resolve) => a.on('room:waiting', resolve));
+  b.close();
+  const res = await Promise.race([waiting, wait(1500).then(() => 'timeout')]);
+  assert.notEqual(res, 'timeout', 'the remaining player is told the room is waiting');
+});

@@ -417,6 +417,8 @@ function render() {
     prompts.push(blocked
       ? 'No legal challenge target: both tables need a card, and the table-card difference must be at most 1.'
       : selected ? `Selected ${selected}.` : 'Select a hand card to place, discard, or challenge.');
+  } else if (view.phase !== 'over') {
+    prompts.push(`Waiting for ${esc(nameOf(view.turn))}…`);
   }
   $('prompt').innerHTML = prompts.map((p) => `<span class="pill">${p}</span>`).join(' ');
 
@@ -594,6 +596,15 @@ socket.on('connect', async () => {
   view = null;
   render();
   toast(`room ${gone} is gone — create a new one`);
+});
+socket.on('room:waiting', () => {
+  view = null;
+  selected = null;
+  replacing = false;
+  healFor = null;
+  jokerMode = null;
+  takeCard = null;
+  render();
 });
 socket.on('state', (v) => {
   view = v;

@@ -57,7 +57,7 @@ export interface Setup {
  * 3. put the 3 withheld cards back in and reshuffle -> draw pile
  */
 export function setupMatch(rng: Rng, playerCount: number): Setup {
-  if (playerCount < 2 || playerCount > 8) {
+  if (!Number.isInteger(playerCount) || playerCount < 2 || playerCount > 8) {
     throw new Error(`playerCount out of range: ${playerCount}`);
   }
   const deck = buildDeck();

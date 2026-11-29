@@ -44,13 +44,14 @@ export function createApp(opts: AppOptions = {}) {
     };
   });
 
+  /** Push the current state, or tell the room it is back to waiting. */
   function broadcast(code: string): void {
     const room = rooms.get(code);
-    if (!room?.state) return;
     for (const socket of io.sockets.sockets.values()) {
       const data = socket.data as { code?: string; seat?: number };
       if (data.code !== code || data.seat == null) continue;
-      socket.emit('state', viewFor(room.state, data.seat, room.names));
+      if (room?.state) socket.emit('state', viewFor(room.state, data.seat, room.names));
+      else socket.emit('room:waiting');
     }
   }
 
@@ -114,6 +115,7 @@ export function createApp(opts: AppOptions = {}) {
         if (d.code === data.code && d.guestId === data.guestId) return;
       }
       rooms.release(data.code, data.guestId);
+      broadcast(data.code);
     });
 
     socket.on('view', (_payload, ack) => {

@@ -109,3 +109,10 @@ test('renders locked cards and the heal affordances', () => {
   assert.doesNotThrow(() => app.__setView(view(state, 0)));
   assert.match(String(elements.get('myTable').innerHTML), /locked/);
 });
+
+test('says whose turn it is when it is not yours', () => {
+  const state = createGame('client-waiting', 3);
+  state.turn = 2;
+  app.__setView(view(state, 0));
+  assert.match(String(elements.get('prompt').innerHTML), /waiting for cleo/i);
+});
