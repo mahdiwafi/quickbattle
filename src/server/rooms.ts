@@ -11,7 +11,12 @@ export interface Room {
   /** display name per seat, shown on the table. */
   names: (string | null)[];
   state: GameState | null;
+  /** last join/action, used to sweep abandoned rooms. */
+  updatedAt: number;
 }
+
+/** Rooms idle longer than this are dropped on the next create. */
+export const ROOM_TTL_MS = 6 * 60 * 60 * 1000;
 
 function cleanName(name: string | undefined, fallback: string): string {
   const trimmed = (name ?? '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 16);
@@ -29,23 +34,35 @@ function randomCode(rand: () => number): string {
 export interface RoomsOptions {
   seed?: (code: string) => string;
   rand?: () => number;
+  now?: () => number;
 }
 
 export class Rooms {
   private rooms = new Map<string, Room>();
   private seedFor: (code: string) => string;
   private rand: () => number;
+  private now: () => number;
 
   constructor(opts: RoomsOptions = {}) {
     this.seedFor = opts.seed ?? ((code) => `${code}:${Date.now()}`);
     this.rand = opts.rand ?? Math.random;
+    this.now = opts.now ?? Date.now;
   }
 
   get(code: string): Room | undefined {
     return this.rooms.get(code.toUpperCase());
   }
 
+  /** Drop rooms that nobody has touched for ROOM_TTL_MS. */
+  private sweep(): void {
+    const now = this.now();
+    for (const [code, room] of this.rooms) {
+      if (now - room.updatedAt > ROOM_TTL_MS) this.rooms.delete(code);
+    }
+  }
+
   create(capacity: number): Room {
+    this.sweep();
     if (capacity < 2 || capacity > 8) throw new Error('capacity must be 2..8');
     let code = randomCode(this.rand);
     while (this.rooms.has(code)) code = randomCode(this.rand);
@@ -55,6 +72,7 @@ export class Rooms {
       seats: Array.from({ length: capacity }, () => null),
       names: Array.from({ length: capacity }, () => null),
       state: null,
+      updatedAt: this.now(),
     };
     this.rooms.set(code, room);
     return room;
@@ -71,6 +89,7 @@ export class Rooms {
       return { room, seat: existing };
     }
 
+    room.updatedAt = this.now();
     const free = room.seats.indexOf(null);
     if (free < 0) {
       throw new Error(`room is full (${room.seats.length}/${room.seats.length} seats)`);
@@ -104,6 +123,7 @@ export class Rooms {
     if (!room.state) throw new Error('the game has not started yet');
     if (room.seats[seat] === null) throw new Error('seat is empty');
     room.state = reduce(room.state, action, seat);
+    room.updatedAt = this.now();
     return room.state;
   }
 }

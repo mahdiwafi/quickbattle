@@ -104,3 +104,15 @@ test('a missing name falls back to a seat label', () => {
   r.join(room.code, 'a');
   assert.equal(room.names[0], 'Player 1');
 });
+
+test('abandoned rooms are swept once they age out', () => {
+  let now = 1_000_000;
+  let n = 0;
+  const r = new Rooms({ seed: () => 's', rand: () => ((n++ * 7) % 997) / 997, now: () => now });
+  const old = r.create(2);
+  r.join(old.code, 'alice', 'Alice');
+  now += 7 * 60 * 60 * 1000; // seven hours later
+  const fresh = r.create(2);
+  assert.equal(r.get(old.code), undefined, 'stale room dropped on the next create');
+  assert.ok(r.get(fresh.code));
+});

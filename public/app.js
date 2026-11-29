@@ -595,7 +595,17 @@ socket.on('connect', async () => {
   render();
   toast(`room ${gone} is gone — create a new one`);
 });
-socket.on('state', (v) => { view = v; selected = null; replacing = false; healFor = null; jokerMode = null; takeCard = null; render(); });
+socket.on('state', (v) => {
+  view = v;
+  const self = v?.players?.[v.seat];
+  const keep = !!self && (self.hand.some((c) => c.id === selected) || self.table.some((t) => t.card.id === selected));
+  selected = keep ? selected : null;
+  replacing = false;
+  healFor = null;
+  jokerMode = null;
+  takeCard = null;
+  render();
+});
 
 $('playerName').value = sessionStorage.getItem('qb-name') ?? '';
 

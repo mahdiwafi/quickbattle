@@ -654,3 +654,40 @@ test('a revive shield blocks challenges until that player ends a turn', () => {
   const after = reduce(s, { t: 'DISCARD_DRAW', cardId: 'S2' }, 0);
   assert.equal(after.players[0].shielded, false);
 });
+
+test('a joker cannot heal an ordinary landscape card', () => {
+  const g = createGame('joker-heal', 2);
+  hand(g.players[0], ['JOKER_RED', 'S2']);
+  g.players[0].table = [{ card: card('H9'), landscape: true }];
+  g.battle = { kind: 'player', participants: [0, 1], initiator: 0, status: 'halted' };
+  assert.throws(
+    () => reduce(g, { t: 'HEAL', cardId: 'JOKER_RED', targetId: 'H9' }, 0),
+    /suit mismatch/,
+  );
+});
+
+test('a same-colour joker repairs a locked card free during a battle', () => {
+  const g = createGame('joker-heal-2', 2);
+  hand(g.players[0], ['JOKER_RED', 'S2']);
+  g.players[0].table = [{ card: card('H9'), landscape: true, locked: true }];
+  g.battle = { kind: 'player', participants: [0, 1], initiator: 0, status: 'halted' };
+  const before = g.turn;
+  const s = reduce(g, { t: 'HEAL', cardId: 'JOKER_RED', targetId: 'H9' }, 0);
+  assert.equal(s.players[0].table[0].locked, false);
+  assert.equal(s.turn, before);
+});
+
+test('a revived player with no cards cannot be challenged until they rebuild', () => {
+  const g = createGame('rebuild', 2);
+  hand(g.players[0], ['D4', 'C5']);
+  hand(g.players[1], ['S2', 'H3']);
+  table(g.players[1], ['S7']);
+  g.turn = 1;
+  assert.throws(
+    () => reduce(g, { t: 'CHALLENGE_PLAYER', cardId: 'S2', target: 0 }, 1),
+    /no cards on the table/,
+  );
+  g.turn = 0;
+  const s = reduce(g, { t: 'PLACE', cardId: 'D4' }, 0);
+  assert.equal(s.players[0].table.length, 1);
+});

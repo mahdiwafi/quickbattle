@@ -68,3 +68,44 @@ test('renders an ended game', () => {
   app.__setView(viewFor(state, 0, ['Ana', 'Ben']));
   assert.match(String(elements.get('status').innerHTML), /win|lost|wins/i);
 });
+
+const view = (state: any, seat = 0) => viewFor(state, seat, ['Ana', 'Ben', 'Cleo', 'Dee']);
+
+test('renders every pending prompt without throwing', () => {
+  const base = createGame('client-pendings', 3);
+  const cases = [
+    { type: 'landscape', seat: 0, count: 1, by: 1 },
+    { type: 'take', winner: 0, loser: 1 },
+    { type: 'bossTake', seat: 0 },
+    { type: 'revive', seat: 0 },
+    { type: 'brace', seat: 0 },
+  ];
+  for (const pending of cases) {
+    const state = structuredClone(base);
+    state.pending = [pending as never];
+    state.battle = { kind: 'player', participants: [0, 1], initiator: 0, status: 'halted' };
+    assert.doesNotThrow(() => app.__setView(view(state)), `pending ${pending.type}`);
+    assert.ok(String(elements.get('prompt').innerHTML).length > 0, `prompt for ${pending.type}`);
+  }
+});
+
+test('renders a three-way battle with a target picker', () => {
+  const state = createGame('client-battle', 4);
+  state.battle = { kind: 'player', participants: [0, 1, 2], initiator: 0, status: 'halted' };
+  state.phase = 'battle';
+  state.turn = 0;
+  state.exchangesLeft = 2;
+  assert.doesNotThrow(() => app.__setView(view(state)));
+  assert.match(String(elements.get('status').innerHTML), /battle/i);
+});
+
+test('renders locked cards and the heal affordances', () => {
+  const state = createGame('client-locked', 2);
+  state.players[0].hand = [card('H5'), card('JOKER_RED')];
+  state.players[0].table = [{ card: card('H9'), landscape: true, locked: true }];
+  state.battle = { kind: 'player', participants: [0, 1], initiator: 0, status: 'halted' };
+  state.turn = 1;
+  state.phase = 'battle';
+  assert.doesNotThrow(() => app.__setView(view(state, 0)));
+  assert.match(String(elements.get('myTable').innerHTML), /locked/);
+});
