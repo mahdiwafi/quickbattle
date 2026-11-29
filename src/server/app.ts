@@ -13,7 +13,8 @@ export interface AppOptions {
 }
 
 export function createApp(opts: AppOptions = {}) {
-  const app = Fastify({ logger: false });
+  // do not wait on live WebSocket connections when shutting down
+  const app = Fastify({ logger: false, forceCloseConnections: true });
   const rooms = opts.rooms ?? new Rooms();
   const io = new Server(app.server, {
     cors: { origin: opts.corsOrigin ?? '*' },
