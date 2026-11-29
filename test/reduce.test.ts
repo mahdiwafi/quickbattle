@@ -248,3 +248,57 @@ test('the challenge cost is not named in the log', () => {
   const s = play(g, { t: 'CHALLENGE_PLAYER', cardId: 'S2', target: 1 });
   assert.equal(s.log.join('\n').includes('S2'), false);
 });
+
+test('placing onto a full table replaces a card (old one goes to discard)', () => {
+  const g = createGame('replace', 2);
+  hand(g.players[0], ['S2', 'H3']);
+  table(g.players[0], ['D4', 'C5', 'H6', 'S8']);
+  g.deck.unshift(card('D9'));
+  const s = play(g, { t: 'PLACE', cardId: 'S2', replaceId: 'D4' });
+  assert.equal(s.players[0].table.length, 4);
+  assert.equal(s.players[0].table.some((t) => t.card.id === 'S2'), true);
+  assert.equal(s.players[0].table.some((t) => t.card.id === 'D4'), false);
+  assert.equal(s.discard.some((c) => c.id === 'D4'), true);
+  assert.equal(s.players[0].hand.length, 2);
+});
+
+test('placing onto a full table without a replacement is rejected', () => {
+  const g = createGame('replace-2', 2);
+  hand(g.players[0], ['S2', 'H3']);
+  table(g.players[0], ['D4', 'C5', 'H6', 'S8']);
+  assert.throws(() => play(g, { t: 'PLACE', cardId: 'S2' }), /choose a card to replace/);
+});
+
+test('a challenge needs the card difference to be at most 1', () => {
+  const g = createGame('range', 2);
+  hand(g.players[0], ['S2', 'H3']);
+  table(g.players[1], ['D4', 'C5', 'H6']); // 3 table + 2 hand = 5 vs 2
+  assert.throws(
+    () => play(g, { t: 'CHALLENGE_PLAYER', cardId: 'S2', target: 1 }),
+    /card difference/,
+  );
+
+  table(g.players[1], ['D4', 'C5', 'H6']);
+  table(g.players[0], ['D7', 'C8']); // 2 + 2 = 4 vs 5 -> allowed
+  const ok = play(g, { t: 'CHALLENGE_PLAYER', cardId: 'S2', target: 1 });
+  assert.equal(ok.battle?.kind, 'player');
+});
+
+test('a revived player is protected until their turn ends', () => {
+  const g = createGame('shield', 2);
+  hand(g.players[0], ['S2', 'H3']);
+  hand(g.players[1], ['D4', 'C5']);
+  g.players[0].shielded = true;
+  g.turn = 1;
+  g.phase = 'draw';
+  g.exchangesLeft = 0;
+  assert.throws(
+    () => play(g, { t: 'CHALLENGE_PLAYER', cardId: 'D4', target: 0 }),
+    /protected/,
+  );
+  // seat 0 takes a turn; the shield clears when that turn ends
+  g.turn = 0;
+  const s = play(g, { t: 'DISCARD_DRAW', cardId: 'S2' });
+  assert.equal(s.players[0].shielded, false);
+  assert.equal(s.turn, 1);
+});

@@ -24,10 +24,10 @@
 
 **Draw phase** — one action:
 
-1. **Place 1 card** on your table, then draw 1.
+1. **Place 1 card** on your table, then draw 1. If your table is already full, the new card **replaces** one of your table cards — the replaced card goes to the discard pile.
 2. **Draw 1** — only if your hand has fewer than 2 cards.
 3. **Discard 1, draw 1.**
-4. **Challenge a player** — discard 1.
+4. **Challenge a player** — discard 1. You may only challenge someone whose **card total** (hand + table) is within **1** of yours.
 5. **Challenge the resource enemy** — discard 1.
 6. **Join a battle** — discard 2.
 
@@ -56,14 +56,14 @@ Every pair resolves exactly once — there are no suit ties.
 
 ## Healing
 
-Discard any card whose suit matches a landscape card; that card turns upright. A and K exist only for this.
+Discard any card whose suit matches one of your landscape cards; that card turns upright. Healing is free — it does not use your turn, and it can be done at any time during a battle (but not once you are defeated). A and K exist only for this.
 
 ## Defeat
 
 When all of a player's cards are landscape, that player is defeated.
 
 - The winner takes one of the defeated player's cards onto their own table.
-- If the defeated player holds a Joker, they may discard it to revive: all their cards turn upright, and the Joker leaves the game.
+- If the defeated player holds a Joker, they may discard it to revive: all their cards turn upright, and the Joker leaves the game. **A revived player is protected** — nobody may challenge them until the end of their next turn.
 - Otherwise they are out of the game.
 - **When a battle ends, every landscape card still on the table turns upright again** — damage only lasts for that battle.
 

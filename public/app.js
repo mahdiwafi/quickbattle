@@ -3,6 +3,7 @@ let view = null;
 let roomCode = null;
 let selected = null;
 let targetSeat = null;
+let replacing = false;
 let toastTimer = null;
 let shownExchange = -1;
 let diceTimer = null;
@@ -33,11 +34,12 @@ function toast(msg) {
 const emit = (event, payload) => new Promise((resolve) => socket.emit(event, payload, resolve));
 
 function cardHTML(card, opts = {}) {
-  const { landscape = false, clickable = false, sel = false } = opts;
+  const { landscape = false, clickable = false, sel = false, healable = false } = opts;
   const red = card.suit && RED.has(card.suit) ? ' red' : '';
   const rank = card.kind === 'joker' ? '★' : card.rank;
   const suit = card.suit ? SUIT[card.suit] : '';
-  const cls = ['card', red, clickable ? 'clickable' : '', landscape ? 'landscape' : '', sel ? 'selected' : '']
+  const cls = ['card', red, clickable ? 'clickable' : '', landscape ? 'landscape' : '',
+               sel ? 'selected' : '', healable ? 'healable' : '']
     .filter(Boolean).join(' ');
   return `<div class="${cls}" data-card="${card.id}"><span class="rank">${rank}</span><span class="suit">${suit}</span></div>`;
 }
@@ -106,7 +108,7 @@ function render() {
           : '<span class="empty">no cards</span>';
         return `<div class="oppCard" data-seat="${p.seat}">
           <div class="row" style="justify-content:space-between; margin-bottom:6px">
-            <span class="pill ${turn ? 'turn' : ''}">Seat ${p.seat}${p.eliminated ? ' — out' : ''}</span>
+            <span class="pill ${turn ? 'turn' : ''}">Seat ${p.seat}${p.eliminated ? ' — out' : ''}${p.shielded ? ' · shielded' : ''}</span>
             <span class="pill">hand ${p.handCount}</span>
           </div>
           <div class="row">${cards}</div>
@@ -123,14 +125,29 @@ function render() {
 
   // my table
   $('hp').textContent = `${self.table.filter((t) => !t.landscape).length} / ${self.table.length} upright`;
+  const canHeal = (t) => {
+    if (!view.battle || !t.landscape) return false;
+    const pool = selected ? self.hand.filter((c) => c.id === selected) : self.hand;
+    return pool.some((c) => c.suit && c.suit === t.card.suit);
+  };
   $('myTable').innerHTML = self.table.length
-    ? self.table.map((t) => cardHTML(t.card, { landscape: t.landscape, clickable: true, sel: selected === t.card.id })).join('')
+    ? self.table.map((t) => cardHTML(t.card, {
+        landscape: t.landscape,
+        clickable: true,
+        sel: selected === t.card.id,
+        healable: canHeal(t),
+      })).join('')
     : '<span class="empty">nothing set yet — place a card</span>';
 
   $('myTable').querySelectorAll('[data-card]').forEach((el) => {
     el.onclick = () => {
       const entry = self.table.find((t) => t.card.id === el.dataset.card);
       if (!entry) return;
+      if (replacing && selected) {
+        act({ t: 'PLACE', cardId: selected, replaceId: el.dataset.card });
+        replacing = false;
+        return;
+      }
       if (view.pending?.type === 'landscape' && pendingMine() && !entry.landscape) {
         act({ t: 'CHOOSE_LANDSCAPE', cardId: el.dataset.card });
         return;
@@ -152,6 +169,7 @@ function render() {
   $('myHand').querySelectorAll('[data-card]').forEach((el) => {
     el.onclick = () => {
       selected = selected === el.dataset.card ? null : el.dataset.card;
+      replacing = false;
       render();
     };
   });
@@ -172,7 +190,11 @@ function render() {
   // actions
   const held = self.hand.find((c) => c.id === selected);
   const placeable = !!held && (held.kind === 'num' || held.kind === 'face');
-  const aliveOthers = others().filter((p) => !p.eliminated).map((p) => p.seat);
+  const count = (p) => p.table.length + p.handCount;
+  const eligible = others().filter(
+    (p) => !p.eliminated && !p.shielded && Math.abs(count(self) - count(p)) <= 1,
+  );
+  const aliveOthers = eligible.map((p) => p.seat);
   const buttons = [];
 
   if (pendingMine() && view.pending.type === 'revive') {
@@ -185,7 +207,7 @@ function render() {
 
   if (!view.pending && myTurn() && !fighting) {
     buttons.push(`<button id="draw" ${self.hand.length >= 2 ? 'disabled' : ''}>Draw</button>`);
-    buttons.push(`<button id="place" ${!placeable || self.table.length >= 4 ? 'disabled' : ''}>Place</button>`);
+    buttons.push(`<button id="place" ${!placeable ? 'disabled' : ''}>${self.table.length >= 4 ? 'Replace card' : 'Place'}</button>`);
     buttons.push(`<button id="discardDraw" ${!held ? 'disabled' : ''}>Discard & draw</button>`);
     buttons.push(`<button id="chBoss" ${!held || view.boss.length === 0 || view.battle ? 'disabled' : ''}>Challenge boss</button>`);
     if (!view.battle && held && aliveOthers.length) {
@@ -207,7 +229,10 @@ function render() {
     $('targetSel').onchange = (e) => { targetSeat = Number(e.target.value); };
   }
   if ($('draw')) $('draw').onclick = () => act({ t: 'DRAW' });
-  if ($('place')) $('place').onclick = () => act({ t: 'PLACE', cardId: selected });
+  if ($('place')) $('place').onclick = () => {
+    if (self.table.length >= 4) { replacing = true; render(); return; }
+    act({ t: 'PLACE', cardId: selected });
+  };
   if ($('discardDraw')) $('discardDraw').onclick = () => act({ t: 'DISCARD_DRAW', cardId: selected });
   if ($('chBoss')) $('chBoss').onclick = () => act({ t: 'CHALLENGE_BOSS', cardId: selected });
   if ($('chPlayer')) $('chPlayer').onclick = () => {
@@ -233,10 +258,15 @@ function render() {
     if (p.type === 'revive') prompts.push('You were defeated — revive with a joker?');
   } else if (view.pending) {
     prompts.push(`Waiting on seat ${view.pendingSeat}…`);
+  } else if (replacing) {
+    prompts.push('Click one of your table cards to replace it.');
   } else if (myTurn() && fighting) {
-    prompts.push('Fight, or heal: select a hand card, then click one of your landscape cards.');
+    prompts.push('Fight, or heal: green-outlined cards can be healed with your hand.');
   } else if (myTurn()) {
-    prompts.push(selected ? `Selected ${selected}.` : 'Select a hand card to place, discard, or challenge.');
+    const blocked = !view.battle && held && others().filter((p) => !p.eliminated).length > 0 && aliveOthers.length === 0;
+    prompts.push(blocked
+      ? 'No legal challenge target: card difference must be at most 1.'
+      : selected ? `Selected ${selected}.` : 'Select a hand card to place, discard, or challenge.');
   }
   $('prompt').innerHTML = prompts.map((p) => `<span class="pill">${p}</span>`).join(' ');
 
@@ -297,7 +327,7 @@ socket.on('connect', async () => {
     if (res?.ok) { view = res.state ?? view; render(); }
   }
 });
-socket.on('state', (v) => { view = v; selected = null; render(); });
+socket.on('state', (v) => { view = v; selected = null; replacing = false; render(); });
 
 $('create').onclick = async () => {
   const capacity = Number($('capacity').value);

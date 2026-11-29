@@ -51,7 +51,7 @@ Exactly one **phase** per turn:
 
 | Action | Cost | Effect |
 |---|---|---|
-| `PLACE` | — | hand → table, then draw 1 |
+| `PLACE` | — | hand → table (replace one of your cards if the table is full), then draw 1 |
 | `DRAW` | — | draw 1 (only if hand < 2) |
 | `DISCARD_DRAW` | — | discard 1, draw 1 |
 | `CHALLENGE_PLAYER` | discard 1 | starts a battle vs a chosen player |

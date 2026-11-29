@@ -10,7 +10,7 @@ export const EXCHANGES_PER_TURN = 2;
 const MAX_BOSS_EXCHANGES = 1000;
 
 export type Action =
-  | { t: 'PLACE'; cardId: string }
+  | { t: 'PLACE'; cardId: string; replaceId?: string }
   | { t: 'DRAW' }
   | { t: 'DISCARD_DRAW'; cardId: string }
   | { t: 'CHALLENGE_PLAYER'; cardId: string; target: number }
@@ -68,6 +68,7 @@ function giveCard(s: GameState, player: Player, card: Card): void {
 }
 
 function advanceTurn(s: GameState): void {
+  if (s.players[s.turn]) s.players[s.turn].shielded = false;
   if (alive(s).length <= 1) {
     s.phase = 'over';
     s.winner = alive(s)[0]?.seat ?? null;
@@ -165,7 +166,8 @@ function applyPending(s: GameState, action: Action): void {
     player.hand.splice(jokerIndex, 1);
     player.jokersUsed += 1;
     for (const t of player.table) t.landscape = false;
-    s.log.push(`seat ${p.seat} revives; joker leaves the game`);
+    player.shielded = true;
+    s.log.push(`seat ${p.seat} revives and is protected until their next turn ends`);
   } else {
     player.eliminated = true;
     s.log.push(`seat ${p.seat} is eliminated`);
@@ -254,7 +256,13 @@ function apply(s: GameState, action: Action): void {
     case 'PLACE': {
       const card = removeFromHand(player, action.cardId);
       if (card.kind !== 'num' && card.kind !== 'face') throw new Error('card cannot be placed');
-      if (player.table.length >= 4) throw new Error('table is full');
+      if (player.table.length >= 4) {
+        if (!action.replaceId) throw new Error('table is full: choose a card to replace');
+        const i = player.table.findIndex((t) => t.card.id === action.replaceId);
+        if (i < 0) throw new Error('invalid replace target');
+        const [removed] = player.table.splice(i, 1);
+        s.discard.push(removed.card);
+      }
       player.table.push({ card, landscape: false });
       const drawn = drawIntoHand(s, player);
       s.log.push(`seat ${player.seat} places a card${drawn ? ' and draws 1' : ''}`);
@@ -280,6 +288,11 @@ function apply(s: GameState, action: Action): void {
       if (s.battle) throw new Error('a battle is already running');
       const target = s.players[action.target];
       if (!target || target.seat === player.seat || target.eliminated) throw new Error('invalid target');
+      if (target.shielded) throw new Error('that player is protected after a revive');
+      const cards = (p: Player) => p.hand.length + p.table.length;
+      if (Math.abs(cards(player) - cards(target)) > 1) {
+        throw new Error('card difference must be at most 1');
+      }
       const card = removeFromHand(player, action.cardId);
       s.discard.push(card);
       s.battle = {

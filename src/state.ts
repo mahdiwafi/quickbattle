@@ -9,6 +9,8 @@ export interface Player {
   table: TableCard[];
   eliminated: boolean;
   jokersUsed: number;
+  /** Protected from challenges until the end of their next turn. */
+  shielded: boolean;
 }
 
 export interface Battle {
@@ -90,6 +92,7 @@ export function createGame(seed: string | number, playerCount: number): GameStat
       table: [],
       eliminated: false,
       jokersUsed: 0,
+      shielded: false,
     });
   }
 

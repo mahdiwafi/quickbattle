@@ -8,6 +8,7 @@ export interface PlayerView {
   handCount: number;
   table: TableCard[];
   eliminated: boolean;
+  shielded: boolean;
 }
 
 export interface GameView {
@@ -49,6 +50,7 @@ export function viewFor(state: GameState, seat: number): GameView {
       handCount: p.hand.length,
       table: p.table,
       eliminated: p.eliminated,
+      shielded: p.shielded,
     })),
     deckCount: state.deck.length,
     discardCount: state.discard.length,
