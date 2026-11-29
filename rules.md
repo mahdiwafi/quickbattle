@@ -28,7 +28,7 @@
 1. **Place 1 card** on your table, then draw 1. If the table is full, the new card **replaces** one of your cards; the replaced card goes to the discard.
 2. **Draw 1** — only if your hand has fewer than 2 cards.
 3. **Discard 1, draw 1.**
-4. **Challenge a player** — discard 1. The target's **table-card count** must be within **1** of yours.
+4. **Challenge a player** — discard 1. The target's **table-card count** must be within **1** of yours, and **both** tables need at least one card (an empty table has nothing to fight over).
    **Brace:** the challenged player may then move cards from their hand onto the table — filling empty slots, or replacing a card if it is full — and says when they are done. Only then does the battle begin.
 5. **Challenge the resource enemy** — discard 1.
 6. **Join a battle** — discard 2.
@@ -105,7 +105,7 @@ When all of a player's cards are landscape, that player is defeated.
 
 ## Joining a battle
 
-Discard 2 cards to enter a battle already in progress.
+Discard 2 cards to enter a battle already in progress. You need at least one card on your own table to join.
 
 - Ordinary damage is **reset**: every unlocked landscape card in that battle turns upright.
 - That damage total is then redistributed among the challengers — each player chooses which of their own cards go landscape — with the remainder going to the joiner first, then the battle's initiator.

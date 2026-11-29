@@ -76,6 +76,7 @@ function candidates(s: GameState, rnd: () => number): { action: Action; actor: n
   if (!s.battle) {
     for (const other of s.players) {
       if (other.seat === actor || other.eliminated || other.shielded) continue;
+      if (me.table.length === 0 || other.table.length === 0) continue;
       if (Math.abs(me.table.length - other.table.length) > 1) continue;
       for (const card of me.hand) {
         out.push({ action: { t: 'CHALLENGE_PLAYER', cardId: card.id, target: other.seat }, actor });
@@ -88,6 +89,7 @@ function candidates(s: GameState, rnd: () => number): { action: Action; actor: n
   for (const joker of me.hand.filter((c) => c.kind === 'joker')) {
     for (const other of s.players) {
       if (other.seat === actor || other.eliminated) continue;
+      if (other.table.filter((t) => !t.landscape).length < 2) continue;
       for (const t of other.table) {
         if (!t.landscape && t.card.color === joker.color) {
           out.push({ action: { t: 'JOKER_STRIKE', jokerId: joker.id, targetSeat: other.seat, targetId: t.card.id }, actor });
@@ -95,7 +97,7 @@ function candidates(s: GameState, rnd: () => number): { action: Action; actor: n
       }
     }
   }
-  if (s.battle && !s.battle.participants.includes(actor) && me.hand.length >= 2) {
+  if (s.battle && !s.battle.participants.includes(actor) && me.hand.length >= 2 && me.table.length > 0) {
     out.push({ action: { t: 'JOIN_BATTLE', cardIds: [me.hand[0].id, me.hand[1].id] }, actor });
   }
 
@@ -145,7 +147,7 @@ for (let seed = 1; seed <= 60; seed++) {
       const msg = (err as Error).message;
       if (err instanceof TypeError) throw err;
       // rejected actions are fine; note unexpected rejections
-      if (!/not your|invalid|full|hand is|battle|suit|colour|colour|protected|difference|nothing|pending|choose|resolve|locked/i.test(msg)) {
+      if (!/not your|invalid|full|hand is|battle|suit|colour|protected|difference|nothing|pending|choose|resolve|locked|empty table|place a card|no cards on the table|only one card/i.test(msg)) {
         throw new Error(`unexpected rejection: ${msg} (${action.t})`);
       }
     }

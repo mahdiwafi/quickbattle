@@ -43,6 +43,12 @@ function play(state: GameState, action: Action): GameState {
   return reduce(state, action);
 }
 
+/** A fight needs a card on both tables now. */
+function fightable(g: GameState, a = 0, b = 1): void {
+  if (g.players[a].table.length === 0) g.players[a].table = [{ card: card('D3'), landscape: false }];
+  if (g.players[b].table.length === 0) g.players[b].table = [{ card: card('C4'), landscape: false }];
+}
+
 test('createGame builds a legal table', () => {
   const g = createGame('seed', 2);
   assert.equal(g.players.length, 2);
@@ -73,6 +79,7 @@ test('DRAW is illegal at a full hand', () => {
 test('a challenge costs a card and starts a battle', () => {
   const g = createGame('s3', 2);
   hand(g.players[0], ['S2', 'H3']);
+  fightable(g);
   const challenged = play(g, { t: 'CHALLENGE_PLAYER', cardId: 'S2', target: 1 });
   assert.equal(challenged.battle?.kind, 'player');
   assert.deepEqual(challenged.battle?.participants, [0, 1]);
@@ -89,6 +96,7 @@ test('a challenge costs a card and starts a battle', () => {
 test('an exchange damages the loser, who chooses the landscape card', () => {
   const g = createGame('s4', 2);
   hand(g.players[0], ['S2', 'H3']);
+  fightable(g);
   let s = play(g, { t: 'CHALLENGE_PLAYER', cardId: 'S2', target: 1 });
   s = play(s, { t: 'DONE_BRACING' });
   table(s.players[0], ['H9', 'D3']);
@@ -109,6 +117,7 @@ test('an exchange damages the loser, who chooses the landscape card', () => {
 test('defeat: take a card, then revive or be eliminated', () => {
   const g = createGame('s5', 2);
   hand(g.players[0], ['S2', 'H3']);
+  fightable(g);
   let s = play(g, { t: 'CHALLENGE_PLAYER', cardId: 'S2', target: 1 });
   s = play(s, { t: 'DONE_BRACING' });
   table(s.players[0], ['H9']);
@@ -131,6 +140,7 @@ test('defeat: take a card, then revive or be eliminated', () => {
 test('a joker revives the loser and leaves the game', () => {
   const g = createGame('s6', 2);
   hand(g.players[0], ['S2', 'H3']);
+  fightable(g);
   let s = play(g, { t: 'CHALLENGE_PLAYER', cardId: 'S2', target: 1 });
   s = play(s, { t: 'DONE_BRACING' });
   table(s.players[0], ['H9']);
@@ -150,6 +160,7 @@ test('a joker revives the loser and leaves the game', () => {
 test('heal is free, matches suits, and does not advance the turn', () => {
   const g = createGame('s7', 2);
   hand(g.players[0], ['S2', 'H3']);
+  fightable(g);
   let s = play(g, { t: 'CHALLENGE_PLAYER', cardId: 'S2', target: 1 });
   s = play(s, { t: 'DONE_BRACING' });
   table(s.players[0], ['H9'], true);
@@ -192,11 +203,13 @@ test('boss: a loss costs only the turn — no damage, no draw', () => {
 test('join battle: costs 2 cards and resets existing damage', () => {
   const g = createGame('s10', 3);
   hand(g.players[0], ['S2', 'H3']);
+  fightable(g);
   let s = play(g, { t: 'CHALLENGE_PLAYER', cardId: 'S2', target: 1 });
   s = play(s, { t: 'DONE_BRACING' });
   table(s.players[0], ['H9'], true); // one damaged card
   table(s.players[1], ['S7']);
   hand(s.players[2], ['D4', 'C5']);
+  table(s.players[2], ['H6']);
   s.turn = 2;
   s.phase = 'draw';
   s.exchangesLeft = 0;
@@ -215,6 +228,7 @@ test('join battle: costs 2 cards and resets existing damage', () => {
 test('the last exchange is recorded for the UI (dice + suits)', () => {
   const g = createGame('s11', 2);
   hand(g.players[0], ['S2', 'H3']);
+  fightable(g);
   let s = play(g, { t: 'CHALLENGE_PLAYER', cardId: 'S2', target: 1 });
   s = play(s, { t: 'DONE_BRACING' });
   table(s.players[0], ['H9', 'D3']);
@@ -255,6 +269,7 @@ test('the public log never names a hidden card', () => {
 test('the challenge cost is not named in the log', () => {
   const g = createGame('privacy-2', 2);
   hand(g.players[0], ['S2', 'H3']);
+  fightable(g);
   const s = play(g, { t: 'CHALLENGE_PLAYER', cardId: 'S2', target: 1 });
   assert.equal(s.log.map((e) => e.text).join('\n').includes('S2'), false);
 });
@@ -284,12 +299,6 @@ test('a challenge needs the table-card difference to be at most 1', () => {
   hand(g.players[0], ['S2', 'H3']);
   hand(g.players[1], ['D4', 'C5']);
   table(g.players[0], ['S7', 'H8', 'D9']); // 3 table cards
-  table(g.players[1], []); // 0 -> difference 3
-  assert.throws(
-    () => play(g, { t: 'CHALLENGE_PLAYER', cardId: 'S2', target: 1 }),
-    /card difference/,
-  );
-
   table(g.players[1], ['C6']); // 1 -> difference 2
   assert.throws(
     () => play(g, { t: 'CHALLENGE_PLAYER', cardId: 'S2', target: 1 }),
@@ -297,6 +306,7 @@ test('a challenge needs the table-card difference to be at most 1', () => {
   );
 
   table(g.players[1], ['C6', 'H4']); // 2 -> difference 1, legal
+  fightable(g);
   const ok = play(g, { t: 'CHALLENGE_PLAYER', cardId: 'S2', target: 1 });
   assert.equal(ok.battle?.kind, 'player');
 });
@@ -307,6 +317,7 @@ test('hand size does not affect the challenge range', () => {
   hand(g.players[1], ['D4', 'C5']); // 2 in hand
   table(g.players[0], []);
   table(g.players[1], []);
+  fightable(g);
   const ok = play(g, { t: 'CHALLENGE_PLAYER', cardId: 'S2', target: 1 });
   assert.equal(ok.battle?.kind, 'player');
 });
@@ -334,9 +345,11 @@ test('a challenged player may brace, then the battle starts', () => {
   const g = createGame('brace', 2);
   hand(g.players[0], ['S2', 'H3']);
   hand(g.players[1], ['D4', 'C5']);
+  fightable(g);
   let s = play(g, { t: 'CHALLENGE_PLAYER', cardId: 'S2', target: 1 });
   assert.equal(s.pending[0].type, 'brace');
 
+  s.players[1].table = [];
   s = play(s, { t: 'BRACE', cardId: 'D4' });
   assert.equal(s.players[1].table.length, 1);
   assert.equal(s.players[1].hand.length, 1);
@@ -358,6 +371,7 @@ test('a challenged player may brace, then the battle starts', () => {
 test('only the pending owner can resolve a decision, and only the turn player can act', () => {
   const g = createGame('actor', 2);
   hand(g.players[0], ['S2', 'H3']);
+  fightable(g);
   const challenged = play(g, { t: 'CHALLENGE_PLAYER', cardId: 'S2', target: 1 });
   assert.throws(() => reduce(challenged, { t: 'DONE_BRACING' }, 0), /not your decision/);
   assert.doesNotThrow(() => reduce(challenged, { t: 'DONE_BRACING' }, 1));
@@ -367,6 +381,7 @@ test('only the pending owner can resolve a decision, and only the turn player ca
 test('exchanges accumulate in a history for the table log', () => {
   const g = createGame('history', 2);
   hand(g.players[0], ['S2', 'H3']);
+  fightable(g);
   let s = play(g, { t: 'CHALLENGE_PLAYER', cardId: 'S2', target: 1 });
   s = play(s, { t: 'DONE_BRACING' });
   table(s.players[0], ['H9', 'D3']);
@@ -458,6 +473,7 @@ test('ending a battle resets ordinary damage but not locked cards', () => {
 test('a locked card can be repaired instantly during a battle', () => {
   const g = createGame('lock-in-battle', 2);
   hand(g.players[0], ['S2', 'H3']);
+  fightable(g);
   let s = play(g, { t: 'CHALLENGE_PLAYER', cardId: 'S2', target: 1 });
   s = play(s, { t: 'DONE_BRACING' });
   s.players[0].hand = [card('H5')];
@@ -485,6 +501,7 @@ test('a joker cannot strike a player with only one card standing', () => {
 test('taking a card with a full hand replaces a table card instead of skipping', () => {
   const g = createGame('take-replace', 2);
   hand(g.players[0], ['S2', 'H3']);
+  fightable(g);
   let s = play(g, { t: 'CHALLENGE_PLAYER', cardId: 'S2', target: 1 });
   s = play(s, { t: 'DONE_BRACING' });
   table(s.players[0], ['H9']);
@@ -504,4 +521,78 @@ test('taking a card with a full hand replaces a table card instead of skipping',
   assert.equal(after.players[1].table.some((t) => t.card.id === 'H9'), true);
   assert.equal(after.players[1].table.some((t) => t.card.id === 'C9'), false);
   assert.equal(after.discard.some((c) => c.id === 'C9'), true);
+});
+
+test('an empty table cannot start or join a fight', () => {
+  const g = createGame('empty-fight', 3);
+  hand(g.players[0], ['S2', 'H3']);
+  assert.throws(
+    () => play(g, { t: 'CHALLENGE_PLAYER', cardId: 'S2', target: 1 }),
+    /empty table/,
+  );
+
+  // give the target a card but leave the challenger empty
+  table(g.players[1], ['S7']);
+  assert.throws(
+    () => play(g, { t: 'CHALLENGE_PLAYER', cardId: 'S2', target: 1 }),
+    /place a card before challenging/,
+  );
+
+  // both with cards works
+  table(g.players[0], ['H9']);
+  fightable(g);
+  const s = play(g, { t: 'CHALLENGE_PLAYER', cardId: 'S2', target: 1 });
+  assert.equal(s.battle?.kind, 'player');
+});
+
+test('joining a battle needs a card on your table', () => {
+  const g = createGame('empty-join', 3);
+  hand(g.players[0], ['S2', 'H3']);
+  table(g.players[0], ['H9']);
+  table(g.players[1], ['S7']);
+  fightable(g);
+  let s = play(g, { t: 'CHALLENGE_PLAYER', cardId: 'S2', target: 1 });
+  s = play(s, { t: 'DONE_BRACING' });
+  hand(s.players[2], ['C5', 'C6']);
+  s.turn = 2;
+  s.phase = 'draw';
+  s.exchangesLeft = 0;
+  assert.throws(
+    () => reduce(s, { t: 'JOIN_BATTLE', cardIds: ['C5', 'C6'] }, 2),
+    /place a card before joining/,
+  );
+});
+
+test('join damage is clamped to what each table can take', () => {
+  const g = createGame('join-clamp', 3);
+  hand(g.players[0], ['S2', 'H3']);
+  hand(g.players[2], ['C5', 'C6']);
+  g.players[0].table = [
+    { card: card('H9'), landscape: true },
+    { card: card('D4'), landscape: true },
+    { card: card('S8'), landscape: true },
+    { card: card('C7'), landscape: true },
+  ];
+  g.players[1].table = [{ card: card('S7'), landscape: false }];
+  g.players[2].table = [{ card: card('D8'), landscape: false }]; // only one card to lose
+  g.battle = { kind: 'player', participants: [0, 1], initiator: 0, status: 'halted' };
+  g.turn = 2;
+  const s = reduce(g, { t: 'JOIN_BATTLE', cardIds: ['C5', 'C6'] }, 2);
+  const asked = s.pending.reduce((n, p) => n + (p.type === 'landscape' ? p.count : 0), 0);
+  const canTakeTotal = s.players.reduce((n, p) => n + p.table.filter((t) => !t.landscape).length, 0);
+  assert.ok(asked <= canTakeTotal, `asked ${asked} > available ${canTakeTotal}`);
+});
+
+test('over-assigned damage settles into a defeat instead of hanging', () => {
+  const g = createGame('over-assigned', 2);
+  hand(g.players[0], ['S2', 'H3']);
+  hand(g.players[1], ['D4', 'C5']);
+  table(g.players[1], ['H9']); // one upright card, but three damage queued
+  g.pending = [{ type: 'landscape', seat: 1, count: 3, by: 0 }];
+  let s = reduce(g, { t: 'CHOOSE_LANDSCAPE', cardId: 'H9' });
+  assert.equal(s.players[1].table[0].landscape, true);
+  s = reduce(s, { t: 'CHOOSE_LANDSCAPE', cardId: 'H9' });
+  // nothing left to close: settled into a defeat, winner may take a card
+  assert.equal(s.pending[0].type, 'take');
+  assert.equal((s.pending[0] as { winner: number }).winner, 0);
 });

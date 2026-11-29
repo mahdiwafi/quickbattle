@@ -49,6 +49,8 @@ test('renders a fresh game without throwing', () => {
 test('renders a battle, a pending decision and a log', () => {
   let state = createGame('client-test-2', 2);
   state.players[0].hand = [card('S2'), card('H3')];
+  state.players[0].table = [{ card: card('D3'), landscape: false }];
+  state.players[1].table = [{ card: card('C4'), landscape: false }];
   state = reduce(state, { t: 'CHALLENGE_PLAYER', cardId: 'S2', target: 1 }, 0);
   app.__setView(viewFor(state, 1, ['Ana', 'Ben']));
   assert.match(String(elements.get('prompt').innerHTML), /challenged|place|done/i);

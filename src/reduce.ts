@@ -63,6 +63,14 @@ function applyPending(s: GameState, action: Action): void {
   }
 
   if (p.type === 'landscape') {
+    const seatPlayer = s.players[p.seat];
+    if (seatPlayer.table.every((t) => t.landscape)) {
+      // nothing left to close: settle it instead of waiting for an impossible choice
+      s.pending.shift();
+      checkDefeat(s, p.seat, p.by);
+      maybeFinish(s);
+      return;
+    }
     if (action.t !== 'CHOOSE_LANDSCAPE') throw new Error('must choose a landscape card');
     const player = s.players[p.seat];
     const target = player.table.find((t) => t.card.id === action.cardId && !t.landscape);
@@ -180,7 +188,11 @@ function doExchange(s: GameState, actor: number, target: number): void {
   if (out.kind === 'hit') {
     const loser = out.winner === 'a' ? target : actor;
     const by = out.winner === 'a' ? actor : target;
-    queue(s, { type: 'landscape', seat: loser, count: 1, by });
+    if (hp(s.players[loser].table) === 0) {
+      log(s, 'the hit lands on an empty table — no effect');
+    } else {
+      queue(s, { type: 'landscape', seat: loser, count: 1, by });
+    }
   }
 
   s.exchangesLeft -= 1;
@@ -257,6 +269,8 @@ function apply(s: GameState, action: Action, actor?: number): void {
       const target = s.players[action.target];
       if (!target || target.seat === player.seat || target.eliminated) throw new Error('invalid target');
       if (target.shielded) throw new Error('that player is protected after a revive');
+      if (player.table.length === 0) throw new Error('place a card before challenging — an empty table cannot fight');
+      if (target.table.length === 0) throw new Error('that player has no cards on the table');
       const tableCards = (p: Player) => p.table.length;
       if (Math.abs(tableCards(player) - tableCards(target)) > 1) {
         throw new Error('card difference must be at most 1');
@@ -307,6 +321,7 @@ function apply(s: GameState, action: Action, actor?: number): void {
     case 'JOIN_BATTLE': {
       if (!s.battle || s.battle.status !== 'halted') throw new Error('no battle to join');
       if (s.battle.participants.includes(player.seat)) throw new Error('already in the battle');
+      if (player.table.length === 0) throw new Error('place a card before joining a battle');
       const [c1, c2] = action.cardIds;
       if (c1 === c2) throw new Error('need two different cards');
       s.discard.push(removeFromHand(player, c1));
@@ -421,6 +436,8 @@ function joinBattle(s: GameState, joiner: number): void {
       count += 1;
       remainder -= 1;
     }
+    const room = s.players[seat].table.filter((t) => !t.landscape).length;
+    count = Math.min(count, room);
     if (count > 0) queue(s, { type: 'landscape', seat, count, by: -1 });
   }
   log(s, `seat ${joiner} joins the battle; ${damage} damage redistributed`);

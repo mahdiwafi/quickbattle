@@ -55,9 +55,9 @@ One phase per turn:
 | `PLACE` | draw | — | hand → table (`replaceId` when full), then draw 1 |
 | `DRAW` | draw | — | draw 1 (hand < 2) |
 | `DISCARD_DRAW` | draw | 1 card | discard, draw 1 |
-| `CHALLENGE_PLAYER` | draw | 1 card | starts a battle, then the target braces |
+| `CHALLENGE_PLAYER` | draw | 1 card | starts a battle (both tables need ≥ 1 card), then the target braces |
 | `CHALLENGE_BOSS` | draw | 1 card | fights the enemy to the first hit |
-| `JOIN_BATTLE` | draw | 2 cards | enters the live battle (§13) |
+| `JOIN_BATTLE` | draw | 2 cards | enters the live battle, needs ≥ 1 card on your table (§13) |
 | `JOKER_STRIKE` | draw | 1 joker | disables a same-colour card; the target must have ≥ 2 upright cards |
 | `BRACE` / `DONE_BRACING` | pending | — | place/replace, then start the battle |
 | `EXCHANGE` | battle | — | one exchange vs a chosen participant |
