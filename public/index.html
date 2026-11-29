@@ -66,7 +66,7 @@
   button:hover:not(:disabled) { border-color: var(--accent); }
   button:disabled { opacity: .4; cursor: not-allowed; }
   input, select { background: #0f1216; color: var(--text); border: 1px solid #39434f; border-radius: 8px; padding: 7px 10px; }
-  .log { font-family: ui-monospace, monospace; font-size: 11px; color: var(--muted); max-height: 200px; overflow: auto; white-space: pre-wrap; }
+  .log { font-family: ui-monospace, monospace; font-size: 11px; color: var(--muted); max-height: 280px; overflow: auto; }
   .badge-turn { color: var(--good); font-weight: 600; }
   .badge-danger { color: var(--bad); font-weight: 600; }
   .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #2b1d1d; border: 1px solid var(--bad);
@@ -88,6 +88,8 @@
   .rollHistory { margin-top: 8px; font-family: ui-monospace, monospace; font-size: 10.5px; color: var(--muted);
                  max-height: 120px; overflow: auto; }
   .rollHistory div { padding: 1px 0; border-bottom: 1px solid rgba(255,255,255,.04); }
+  .logTurn { margin: 8px 0 3px; font-size: 10px; text-transform: uppercase; letter-spacing: 1px;
+             color: #9fb3c4; border-bottom: 1px solid var(--line); padding-bottom: 2px; }
   .logLine { padding: 2px 0 2px 8px; border-left: 2px solid transparent; }
   .logLine.bad { color: #ff9b95; border-left-color: var(--bad); }
   .logLine.good { color: #7ee2a8; border-left-color: var(--good); }

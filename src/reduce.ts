@@ -36,6 +36,11 @@ function pendingOwner(p: { type: string; seat?: number; winner?: number }): numb
 
 // ---------------------------------------------------------------- helpers
 
+function log(s: GameState, text: string): void {
+  s.log.push({ turn: s.turnCount, round: s.round, actor: s.turn, text });
+  if (s.log.length > 400) s.log.shift();
+}
+
 function current(s: GameState): Player {
   return s.players[s.turn];
 }
@@ -74,6 +79,7 @@ function giveCard(s: GameState, player: Player, card: Card): void {
 }
 
 function advanceTurn(s: GameState): void {
+  const previous = s.turn;
   if (s.players[s.turn]) s.players[s.turn].shielded = false;
   if (alive(s).length <= 1) {
     s.phase = 'over';
@@ -88,6 +94,8 @@ function advanceTurn(s: GameState): void {
       break;
     }
   }
+  s.turnCount += 1;
+  if (next <= previous) s.round += 1;
   s.turn = next;
   const inBattle =
     s.battle?.status === 'halted' && s.battle.participants.includes(s.turn);
@@ -105,7 +113,7 @@ function maybeFinish(s: GameState): void {
     for (const seat of s.battle.participants) {
       for (const t of s.players[seat].table) t.landscape = false;
     }
-    s.log.push(`battle finished; all cards upright`);
+    log(s, `battle finished; all cards upright`);
     s.battle = null;
     advanceTurn(s);
     return;
@@ -140,7 +148,7 @@ function applyPending(s: GameState, action: Action): void {
     player.hand.splice(player.hand.indexOf(card), 1);
     player.table.push({ card, landscape: false });
     if (replaced) s.discard.push(replaced.card);
-    s.log.push(`seat ${p.seat} braces by placing a card${replaced ? ' (replacing one)' : ''}`);
+    log(s, `seat ${p.seat} braces by placing a card${replaced ? ' (replacing one)' : ''}`);
     return;
   }
 
@@ -151,7 +159,7 @@ function applyPending(s: GameState, action: Action): void {
     if (!target) throw new Error('invalid landscape target');
     target.landscape = true;
     p.count -= 1;
-    s.log.push(`seat ${p.seat}: a card turns landscape`);
+    log(s, `seat ${p.seat}: a card turns landscape`);
     if (p.count === 0) {
       s.pending.shift();
       checkDefeat(s, p.seat, p.by);
@@ -168,7 +176,7 @@ function applyPending(s: GameState, action: Action): void {
       if (i < 0) throw new Error('invalid take target');
       const [taken] = loser.table.splice(i, 1);
       giveCard(s, s.players[p.winner], taken.card);
-      s.log.push(`seat ${p.winner} takes a card from seat ${p.loser}`);
+      log(s, `seat ${p.winner} takes a card from seat ${p.loser}`);
     }
     s.pending.shift();
     // only ask about a revive if there is actually a joker to spend
@@ -177,7 +185,7 @@ function applyPending(s: GameState, action: Action): void {
       queue(s, { type: 'revive', seat: p.loser });
     } else {
       loser.eliminated = true;
-      s.log.push(`seat ${p.loser} is eliminated`);
+      log(s, `seat ${p.loser} is eliminated`);
     }
     maybeFinish(s);
     return;
@@ -190,7 +198,7 @@ function applyPending(s: GameState, action: Action): void {
       if (i < 0) throw new Error('invalid boss card');
       const [taken] = s.boss.splice(i, 1);
       giveCard(s, s.players[p.seat], taken.card);
-      s.log.push(`seat ${p.seat} takes a card from the boss`);
+      log(s, `seat ${p.seat} takes a card from the boss`);
     }
     s.pending.shift();
     maybeFinish(s);
@@ -206,10 +214,10 @@ function applyPending(s: GameState, action: Action): void {
     player.jokersUsed += 1;
     for (const t of player.table) t.landscape = false;
     player.shielded = true;
-    s.log.push(`seat ${p.seat} revives and is protected until their next turn ends`);
+    log(s, `seat ${p.seat} revives and is protected until their next turn ends`);
   } else {
     player.eliminated = true;
-    s.log.push(`seat ${p.seat} is eliminated`);
+    log(s, `seat ${p.seat} is eliminated`);
   }
   s.pending.shift();
   maybeFinish(s);
@@ -230,7 +238,7 @@ function checkDefeat(s: GameState, seat: number, by: number): void {
       loser.eliminated = true;
     }
   }
-  s.log.push(`seat ${seat} defeated`);
+  log(s, `seat ${seat} defeated`);
 }
 
 // ---------------------------------------------------------------- exchanges
@@ -315,14 +323,14 @@ function apply(s: GameState, action: Action, actor?: number): void {
       }
       player.table.push({ card, landscape: false });
       const drawn = drawIntoHand(s, player);
-      s.log.push(`seat ${player.seat} places a card${drawn ? ' and draws 1' : ''}`);
+      log(s, `seat ${player.seat} places a card${drawn ? ' and draws 1' : ''}`);
       maybeFinish(s);
       return;
     }
     case 'DRAW': {
       if (player.hand.length >= 2) throw new Error('hand is full');
       const drawn = drawIntoHand(s, player);
-      s.log.push(`seat ${player.seat} draws${drawn ? '' : ' nothing'}`);
+      log(s, `seat ${player.seat} draws${drawn ? '' : ' nothing'}`);
       maybeFinish(s);
       return;
     }
@@ -330,7 +338,7 @@ function apply(s: GameState, action: Action, actor?: number): void {
       const card = removeFromHand(player, action.cardId);
       s.discard.push(card);
       const drawn = drawIntoHand(s, player);
-      s.log.push(`seat ${player.seat} discards a card${drawn ? ' and draws 1' : ''}`);
+      log(s, `seat ${player.seat} discards a card${drawn ? ' and draws 1' : ''}`);
       maybeFinish(s);
       return;
     }
@@ -351,7 +359,7 @@ function apply(s: GameState, action: Action, actor?: number): void {
         initiator: player.seat,
         status: 'halted',
       };
-      s.log.push(`seat ${player.seat} challenges seat ${target.seat}`);
+      log(s, `seat ${player.seat} challenges seat ${target.seat}`);
       queue(s, { type: 'brace', seat: target.seat });
       maybeFinish(s);
       return;
@@ -361,7 +369,7 @@ function apply(s: GameState, action: Action, actor?: number): void {
       if (s.boss.length === 0) throw new Error('the boss is gone');
       const card = removeFromHand(player, action.cardId);
       s.discard.push(card);
-      s.log.push(`seat ${player.seat} challenges the boss`);
+      log(s, `seat ${player.seat} challenges the boss`);
       bossFight(s, player);
       return;
     }
@@ -394,7 +402,7 @@ function heal(s: GameState, action: Extract<Action, { t: 'HEAL' }>, actor?: numb
   if (!card.suit || card.suit !== target.card.suit) throw new Error('suit mismatch');
   target.landscape = false;
   s.discard.push(card);
-  s.log.push(`seat ${player.seat} heals a card`);
+  log(s, `seat ${player.seat} heals a card`);
   // healing is free: no pending, no turn change
 }
 
@@ -425,7 +433,7 @@ function bossFight(s: GameState, player: Player): void {
       queue(s, { type: 'bossTake', seat: player.seat });
     } else {
       // losing to the boss costs nothing: the turn ends, no draw, no damage
-      s.log.push('the boss wins; nothing happens, turn ends');
+      log(s, 'the boss wins; nothing happens, turn ends');
     }
     maybeFinish(s);
     return;
@@ -457,6 +465,6 @@ function joinBattle(s: GameState, joiner: number): void {
     }
     if (count > 0) queue(s, { type: 'landscape', seat, count, by: -1 });
   }
-  s.log.push(`seat ${joiner} joins the battle; ${damage} damage redistributed`);
+  log(s, `seat ${joiner} joins the battle; ${damage} damage redistributed`);
   maybeFinish(s);
 }

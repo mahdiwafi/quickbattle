@@ -27,6 +27,13 @@ export type Pending =
   | { type: 'bossTake'; seat: number }
   | { type: 'revive'; seat: number };
 
+export interface LogEntry {
+  turn: number;
+  round: number;
+  actor: number;
+  text: string;
+}
+
 export interface ExchangeRecord {
   id: number;
   kind: 'player' | 'boss';
@@ -52,7 +59,9 @@ export interface GameState {
   pending: Pending[];
   rng: RngState;
   winner: number | null;
-  log: string[];
+  log: LogEntry[];
+  turnCount: number;
+  round: number;
   exchangeSeq: number;
   lastExchange: ExchangeRecord | null;
   exchangeHistory: ExchangeRecord[];
@@ -113,6 +122,8 @@ export function createGame(seed: string | number, playerCount: number): GameStat
     rng,
     winner: null,
     log: [],
+    turnCount: 1,
+    round: 1,
     exchangeSeq: 0,
     lastExchange: null,
     exchangeHistory: [],

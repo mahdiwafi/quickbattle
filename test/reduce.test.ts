@@ -247,7 +247,7 @@ test('the public log never names a hidden card', () => {
   hand(g.players[0], ['S2', 'H3']);
   g.deck.unshift(card('D4'));
   const s = play(g, { t: 'DISCARD_DRAW', cardId: 'S2' });
-  const text = s.log.join('\n');
+  const text = s.log.map((e) => e.text).join('\n');
   assert.equal(text.includes('S2'), false, 'discarded card must stay hidden');
   assert.equal(text.includes('D4'), false, 'drawn card must stay hidden');
 });
@@ -256,7 +256,7 @@ test('the challenge cost is not named in the log', () => {
   const g = createGame('privacy-2', 2);
   hand(g.players[0], ['S2', 'H3']);
   const s = play(g, { t: 'CHALLENGE_PLAYER', cardId: 'S2', target: 1 });
-  assert.equal(s.log.join('\n').includes('S2'), false);
+  assert.equal(s.log.map((e) => e.text).join('\n').includes('S2'), false);
 });
 
 test('placing onto a full table replaces a card (old one goes to discard)', () => {
@@ -376,4 +376,20 @@ test('exchanges accumulate in a history for the table log', () => {
   assert.equal(s.exchangeHistory.length, 1);
   assert.equal(s.exchangeHistory[0].id, 1);
   assert.deepEqual(s.exchangeHistory[0].aDice, [3, 4]);
+});
+
+test('log entries carry the turn and actor they belong to', () => {
+  const g = createGame('log-turn', 2);
+  hand(g.players[0], ['S2', 'H3']);
+  g.deck.unshift(card('D4'));
+  const s = play(g, { t: 'PLACE', cardId: 'S2' });
+  const entry = s.log.at(-1)!;
+  assert.equal(typeof entry === 'string' ? 'string' : entry.text.includes('places'), true);
+  if (typeof entry !== 'string') {
+    assert.equal(entry.turn, 1);
+    assert.equal(entry.actor, 0);
+    assert.equal(entry.round, 1);
+  }
+  assert.equal(s.turn, 1);
+  assert.equal(s.turnCount, 2);
 });

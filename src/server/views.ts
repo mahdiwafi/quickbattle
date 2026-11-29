@@ -26,7 +26,7 @@ export interface GameView {
   pending: Pending | null;
   pendingSeat: number | null;
   winner: number | null;
-  log: string[];
+  log: GameState['log'];
   lastExchange: GameState['lastExchange'];
   exchanges: GameState['exchangeHistory'];
 }
@@ -69,7 +69,7 @@ export function viewFor(
     pending: head,
     pendingSeat: head ? pendingSeat(head) : null,
     winner: state.winner,
-    log: state.log.slice(-50),
+    log: state.log.slice(-60),
     lastExchange: state.lastExchange,
     exchanges: state.exchangeHistory.slice(-12),
   };

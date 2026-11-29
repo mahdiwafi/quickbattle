@@ -329,9 +329,15 @@ function render() {
 
   renderRolls();
   maybeAutoRoll();
-  $('log').innerHTML = view.log.map((line) => {
-    const text = humaniseLog(line);
-    return `<div class="logLine ${logClass(line)}">${text}</div>`;
+  let lastTurn = null;
+  $('log').innerHTML = view.log.map((entry) => {
+    const e = typeof entry === 'string' ? { turn: 0, actor: null, text: entry } : entry;
+    let head = '';
+    if (e.turn !== lastTurn) {
+      lastTurn = e.turn;
+      head = `<div class="logTurn">Turn ${e.turn}${e.actor != null ? ` · ${esc(nameOf(e.actor))}` : ''}</div>`;
+    }
+    return head + `<div class="logLine ${logClass(e.text)}">${humaniseLog(e.text)}</div>`;
   }).join('');
   $('log').scrollTop = $('log').scrollHeight;
 }
