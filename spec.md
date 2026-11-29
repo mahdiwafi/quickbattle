@@ -178,7 +178,7 @@ src/
 public/
   app.js      session state, rendering, handlers, bootstrap
   js/dom.js   pure DOM + card primitives ($, esc, cardHTML, dice glyphs)
-test/         75 tests incl. a headless render smoke test
+test/         108 tests: engine, rooms, sockets, socket fuzz, DOM clicks, shutdown
 ```
 
 ```ts
