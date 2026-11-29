@@ -28,7 +28,8 @@ export function createApp(opts: AppOptions = {}) {
     },
   });
 
-  const BUILD = process.env.BUILD_ID ?? 'dev';
+  // A new value on every boot, so open tabs notice a redeploy and reload.
+  const BUILD = process.env.BUILD_ID ?? new Date().toISOString().slice(11, 19);
   app.get('/version', async () => ({ build: BUILD }));
   app.get('/healthz', async () => ({ ok: true, build: BUILD }));
 

@@ -454,3 +454,17 @@ test('ending a battle resets ordinary damage but not locked cards', () => {
   assert.equal(s.players[0].table.find((t) => t.card.id === 'H9')!.landscape, true);
   assert.equal(s.players[0].table.find((t) => t.card.id === 'S4')!.landscape, false);
 });
+
+test('a locked card can be repaired instantly during a battle', () => {
+  const g = createGame('lock-in-battle', 2);
+  hand(g.players[0], ['S2', 'H3']);
+  let s = play(g, { t: 'CHALLENGE_PLAYER', cardId: 'S2', target: 1 });
+  s = play(s, { t: 'DONE_BRACING' });
+  s.players[0].hand = [card('H5')];
+  s.players[0].table = [{ card: card('H9'), landscape: true, locked: true }];
+  const turnBefore = s.turn;
+  const after = reduce(s, { t: 'HEAL', cardId: 'H5', targetId: 'H9' }, 0);
+  assert.equal(after.players[0].table[0].landscape, false);
+  assert.equal(after.players[0].table[0].locked, false);
+  assert.equal(after.turn, turnBefore, 'no turn spent inside a battle');
+});

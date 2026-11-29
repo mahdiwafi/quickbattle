@@ -35,7 +35,7 @@ test('pending decisions are attributed to a seat', () => {
 
 test('the view no longer exposes the discard pile contents', () => {
   const g = createGame('view-seed-4', 2);
-  const v = viewFor(g, 0) as Record<string, unknown>;
+  const v = viewFor(g, 0) as unknown as Record<string, unknown>;
   assert.equal('discardTop' in v, false);
   assert.equal(typeof v.discardCount, 'number');
 });

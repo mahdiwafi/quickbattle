@@ -158,9 +158,10 @@ function render() {
   const canHeal = (t) => {
     if (!t.landscape) return false;
     if (t.locked) {
-      if (!(myTurn() && view.phase === 'draw')) return false;
-      return self.hand.some((c) =>
+      const canRepair = self.hand.some((c) =>
         (c.suit && c.suit === t.card.suit) || (c.kind === 'joker' && c.color === t.card.color));
+      if (view.battle) return canRepair;
+      return canRepair && myTurn() && view.phase === 'draw';
     }
     if (!view.battle) return false;
     const pool = selected ? self.hand.filter((c) => c.id === selected) : self.hand;
@@ -258,7 +259,7 @@ function render() {
   if (pendingMine() && (view.pending.type === 'take' || view.pending.type === 'bossTake')) {
     buttons.push('<button id="skipTake">Skip taking a card</button>');
   }
-  if (myTurn() && !view.battle && view.phase === 'draw') {
+  if (!view.pending && myTurn() && !view.battle && view.phase === 'draw') {
     for (const j of self.hand.filter((c) => c.kind === 'joker')) {
       const hits = others().filter((p) =>
         !p.eliminated && p.table.some((t) => !t.landscape && t.card.color === j.color));
@@ -486,10 +487,19 @@ function maybeAutoRoll() {
   }, 1400);
 }
 
-fetch('/version')
-  .then((r) => r.json())
-  .then((v) => { $('build').textContent = `build ${v.build}`; })
-  .catch(() => {});
+let loadedBuild = null;
+async function syncBuild() {
+  try {
+    const res = await fetch('/version');
+    const v = await res.json();
+    if (loadedBuild && v.build !== loadedBuild) { location.reload(); return; }
+    loadedBuild = v.build;
+    $('build').textContent = `build ${v.build}`;
+  } catch { /* offline */ }
+}
+syncBuild();
+setInterval(syncBuild, 25000);
+socket.on('connect', syncBuild);
 
 socket.on('connect', async () => {
   if (roomCode) {

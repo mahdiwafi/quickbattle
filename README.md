@@ -1,6 +1,6 @@
 # QuickBattle
 
-A 1v1-first card duel (2–6 seats) — 54-card deck, 2d6 activation, suit weakness matrix.
+A 2–8 player card duel — 54-card deck, Catan-style 2d6 activation, a four-suit weakness matrix, jokers that disable cards, and a shared resource enemy.
 
 - `rules.md` — how to play
 - `spec.md` — design + engine/protocol reference
@@ -24,7 +24,8 @@ Both tabs now see the live game. Hands are private per tab.
 ## Test it
 
 ```bash
-npm test             # 38 tests: deck, battle, reducer, views, rooms, sockets
+npm test             # 67 tests: deck, battle, reducer, views, rooms, live sockets
+npm run typecheck    # tsc --noEmit
 ```
 
 ## Layout
@@ -75,6 +76,6 @@ casual tests, bad for a game in progress), Koyeb (scale-to-zero), Fly.io / Railw
 
 - Rooms are in memory: restarting the server ends live games. Neon persistence (`matches`, `match_events`, `match_state`) is the next layer.
 - There are no turn timers yet, so a stalled player stalls the table.
-- The UI is 2-player; the engine supports 2–6 seats.
+- Seats: pick 2–8 in the lobby; each tab is a separate player.
 - No accounts: anyone with the URL and a free seat's room code can join. Don't run public
   tournaments on it yet.

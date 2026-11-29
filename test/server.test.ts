@@ -26,7 +26,7 @@ test('two clients create, join, and play a turn over sockets', async (t) => {
     io.close();
     app.close();
   });
-  await Promise.all([new Promise((r) => alice.on('connect', r)), new Promise((r) => bob.on('connect', r))]);
+  await Promise.all([new Promise<void>((r) => alice.on('connect', () => r())), new Promise<void>((r) => bob.on('connect', () => r()))]);
 
   const created = await ask(alice, 'room:create', { capacity: 2, guestId: 'alice' });
   assert.equal(created.ok, true);
@@ -80,7 +80,7 @@ test('an out-of-turn action is rejected with a message', async (t) => {
     io.close();
     app.close();
   });
-  await Promise.all([new Promise((r) => a.on('connect', r)), new Promise((r) => b.on('connect', r))]);
+  await Promise.all([new Promise<void>((r) => a.on('connect', () => r())), new Promise<void>((r) => b.on('connect', () => r()))]);
 
   const created = await ask(a, 'room:create', { capacity: 2, guestId: 'a' });
   await ask(b, 'room:join', { code: created.code, guestId: 'b' });
@@ -108,7 +108,7 @@ test('a 4-seat room fills and every client keeps its own hand private', async (t
     io.close();
     app.close();
   });
-  await Promise.all(clients.map((c) => new Promise((r) => c.on('connect', r))));
+  await Promise.all(clients.map((c) => new Promise<void>((r) => c.on('connect', () => r()))));
 
   const created = await ask(clients[0], 'room:create', { capacity: 4, guestId: 'p0' });
   assert.equal(created.ok, true);

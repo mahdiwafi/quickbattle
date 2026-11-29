@@ -423,9 +423,6 @@ function heal(s: GameState, action: Extract<Action, { t: 'HEAL' }>, actor?: numb
   const colourMatch = card.kind === 'joker' && card.color != null && card.color === target.card.color;
 
   if (target.locked) {
-    if (s.turn !== player.seat || s.phase !== 'draw') {
-      throw new Error('a joker-locked card needs a whole turn to repair');
-    }
     if (!suitMatch && !colourMatch) {
       throw new Error('repair it with a card of the same suit, or a joker of the same colour');
     }
@@ -433,6 +430,15 @@ function heal(s: GameState, action: Extract<Action, { t: 'HEAL' }>, actor?: numb
     target.landscape = false;
     target.locked = false;
     s.discard.push(card);
+
+    if (s.battle) {
+      // inside a battle the repair is free, like any other heal
+      log(s, `seat ${player.seat} repairs a locked card`);
+      return;
+    }
+    if (s.turn !== player.seat || s.phase !== 'draw') {
+      throw new Error('a joker-locked card needs a whole turn to repair');
+    }
     log(s, `seat ${player.seat} spends a turn repairing a locked card`);
     maybeFinish(s);
     return;
@@ -487,7 +493,7 @@ function joinBattle(s: GameState, joiner: number): void {
   let damage = 0;
   for (const seat of battle.participants) {
     for (const t of s.players[seat].table) {
-      if (t.landscape) {
+      if (t.landscape && !t.locked) {
         damage += 1;
         t.landscape = false;
       }

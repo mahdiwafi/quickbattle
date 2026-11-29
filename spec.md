@@ -1,27 +1,28 @@
 # QuickBattle — spec.md
 
-Status: **v2.0 draft** — mechanics rebuilt from the ground up. Supersedes all v0.x content.
-2–8 players, turn-based, browser. Server-authoritative.
-Targets: Vercel (web) + Northflank (game server) + Neon (DB).
+Status: **v2.1** — matches the implemented engine, server and UI.
+2–8 players, turn-based, browser. Server-authoritative, Node + Socket.IO.
 
 ---
 
 ## 0. Decisions
 
-Resolved with the author:
-
 | # | Decision |
 |---|---|
 | Q1 | Damage is always **1** landscape card. No crits, no counters. |
-| Q2 | Join-battle reset: damage is pooled and re-split among the challengers; **each player chooses which of their own cards go landscape**. |
+| Q2 | Join-battle: ordinary damage is pooled and re-split among the challengers; **each player chooses which of their own cards go landscape**; the remainder goes to the joiner first, then the initiator. Locked cards are untouched. |
 | Q3 | The resource enemy is a **shared pool**; a win takes any 1 of its cards. |
-| Q4 | When its 4 cards are gone, the enemy is **removed**. |
-| Q5 | Heal is a **free action**, usable at any time during a battle. |
-| Q6 | Jokers are **revive-only** and can also be heal fodder (by colour). |
-| Q7 | Challenge cost = **any** card. |
+| Q4 | When its 4 cards are gone the enemy is removed. |
+| Q5 | Healing outside a battle is free during a battle, and does not use the turn. |
+| Q6 | Jokers do three things: **disable** a same-colour card, **repair** a locked one, **revive**. |
+| Q7 | Challenge cost = any card; join cost = 2 cards. |
 | Q8 | **One battle at a time.** |
-| Q9 | Duplicate numbers: **every** matching upright card activates. A side wins if any of its suits beats any of the opponent's; the owner never picks. If each side holds a suit that beats the other's, the exchange is a **draw**. |
-| Q10 | Landscape cards persist for the whole battle and **all turn upright when the battle ends**. |
+| Q9 | Duplicate numbers: every matching upright card activates; a side wins if any of its suits beats any of the opponent's; mutual wins cancel into a draw. |
+| Q10 | Landscape cards persist through a battle and reset when it ends — **except locked cards**. |
+| Q11 | Challenge range: the target's **table-card count** must be within **1** of the challenger's. |
+| Q12 | A revived player is **shielded** from challenges until the end of their next turn. |
+| Q13 | The challenged player **braces** (places hand cards, or replaces one when full) before the battle starts. |
+| Q14 | Filling a full table is a **replace**; the replaced card goes to the discard. |
 
 ## 1. Overview
 
@@ -29,60 +30,60 @@ Players build a 4-card table from a 54-card deck, then fight with 2d6. Your dice
 
 ## 2. Deck & setup
 
-- Deck: 54 cards (4 suits × A–K + 2 jokers).
-- Remove `{JOKER×2, 7♥}` → shuffle 51 → deal 2 to each player → reinsert the 3 → shuffle → draw pile.
-- Consequence: opening hands never contain a joker or 7♥.
+- Deck: 54 cards (4 suits × A–K + 2 jokers, one red and one black).
+- Remove `{JOKER_RED, JOKER_BLACK, 7♥}` → shuffle 51 → deal 2 to each player → reinsert the 3 → shuffle → draw pile.
+- Opening hands never contain a joker or 7♥.
 
-## 3. Hand and table
+## 3. Hand, table, damage
 
-- Hand ≤ 2, hidden.
-- Table ≤ 4; only values 2–10, J(11), Q(12). A and K are never placed.
-- `open` = upright (counts as HP and can activate). `landscape` = damaged: suit irrelevant, cannot activate.
-- Landscape cards keep their slot.
+- Hand ≤ 2, hidden. Table ≤ 4; only 2–10, J(11), Q(12) can be placed.
+- `open` (upright) = HP and can activate.
+- `landscape` = damage: suit irrelevant, cannot activate, keeps its slot.
+- `locked` = disabled by a joker. Survives the battle-end reset; repaired by a same-suit card or a same-colour joker (free during a battle, a whole turn outside).
 
 ## 4. Turn
 
-Exactly one **phase** per turn:
+One phase per turn:
 
 - **Draw phase** — one action (§5). Used when you are not in a battle.
-- **Battle phase** — your exchange in the battle you are part of.
+- **Battle phase** — **two exchanges** with one chosen opponent, then the turn passes.
 
-## 5. Draw-phase actions
+## 5. Actions
 
-| Action | Cost | Effect |
-|---|---|---|
-| `PLACE` | — | hand → table (replace one of your cards if the table is full), then draw 1 |
-| `DRAW` | — | draw 1 (only if hand < 2) |
-| `DISCARD_DRAW` | — | discard 1, draw 1 |
-| `CHALLENGE_PLAYER` | discard 1 | starts a battle vs a chosen player, then the target braces |
-| `CHALLENGE_BOSS` | discard 1 | starts a battle vs the resource enemy |
-| `JOIN_BATTLE` | discard 2 | enters the live battle (§8) |
-| `JOKER_STRIKE` | 1 joker | turns an opponent's same-colour card landscape and locks it |
+| Action | Phase | Cost | Effect |
+|---|---|---|---|
+| `PLACE` | draw | — | hand → table (`replaceId` when full), then draw 1 |
+| `DRAW` | draw | — | draw 1 (hand < 2) |
+| `DISCARD_DRAW` | draw | 1 card | discard, draw 1 |
+| `CHALLENGE_PLAYER` | draw | 1 card | starts a battle, then the target braces |
+| `CHALLENGE_BOSS` | draw | 1 card | fights the enemy to the first hit |
+| `JOIN_BATTLE` | draw | 2 cards | enters the live battle (§13) |
+| `JOKER_STRIKE` | draw | 1 joker | disables a same-colour card |
+| `BRACE` / `DONE_BRACING` | pending | — | place/replace, then start the battle |
+| `EXCHANGE` | battle | — | one exchange vs a chosen participant |
+| `HEAL` | any | 1 card | repairs a landscape card (§9) |
+| `CHOOSE_LANDSCAPE` / `TAKE` / `REVIVE` | pending | — | resolve the open decision |
 
 ## 6. Exchange resolution
 
-Both participants roll their own 2d6 (`s = d1 + d2`).
+Each side rolls its own 2d6; totals activate cards; activation is set-based.
 
 ```
-activate(player, s)  -> set of suits: { suit | table card is upright and value === s }
+activate(player, s) -> { suit | card is upright and value === s }
 resolve(a, b):
   A = activate(a, a.roll); B = activate(b, b.roll)
   if A and B:
      aWins = any(x in A, y in B: BEATS[x].contains(y))
      bWins = any(y in B, x in A: BEATS[y].contains(x))
-     if aWins and bWins: return DRAW        # mutual
-     if aWins: winner = a
-     if bWins: winner = b
-  elif A: winner = a
-  elif B: winner = b
-  else:   return DRAW                        # battle continues
-  damage(loser)                              # 1 card -> landscape (owner chooses)
+     aWins and bWins -> DRAW (mutual)
+     aWins -> a hits, bWins -> b hits
+  elif A: a hits
+  elif B: b hits
+  else:   DRAW (battle continues)
+  the loser's owner picks which card turns landscape
 ```
 
-Duplicates are the reason this is set-based: 7♠ + 7♥ on a total of 7 brings both
-suits at once, so the comparison is set-vs-set. Mutual wins cancel.
-
-- J = 11 and Q = 12 only ever activate on totals of 11 or 12 (2/36 and 1/36).
+- J = 11 and Q = 12 only activate on totals of 11 (2/36) and 12 (1/36).
 - No crits, no counters, no priority ladder, no heat.
 
 ## 7. Weakness matrix
@@ -96,115 +97,124 @@ BEATS = {
 }
 ```
 
-Every unordered pair appears exactly once, so there is never a suit tie.
+Every unordered pair resolves exactly once — no suit ties.
 
-## 8. Joining a battle
+## 8. Challenge pipeline
 
-- Cost: discard 2 (draw-phase action).
-- All landscape cards in the battle turn upright (reset).
-- The damage total that was on the table is redistributed among the challengers; the remainder goes to the joiner first, then to the battle's initiator (`⚠️ Q2`).
-- The joiner then takes part in exchanges.
+```
+CHALLENGE_PLAYER → BRACE* → DONE_BRACING → two EXCHANGEs (on participants' turns)
+```
+
+1. Cost paid; range and shield validated.
+2. Target braces: `BRACE` per card (fill, or replace when full), `DONE_BRACING` to start.
+3. Battle phase: each participant's turn resolves up to two exchanges, then halts.
+4. Battle ends on defeat (or when only one participant remains); survivors' unlocked landscapes reset.
 
 ## 9. Healing
 
-Discard a card whose suit matches a landscape card → turn it upright. Any card can heal; A and K have no other use.
+- Ordinary landscape: free, any time during a battle, matching suit.
+- Locked: matching suit **or** a same-colour joker; free during a battle, otherwise it costs your whole turn in the draw phase.
+- Healing is not allowed once defeated.
 
-## 10. Defeat, revive, win
+## 10. Jokers
+
+- Two per game (red, black).
+- **Disable**: draw-phase action; turns an opponent's upright card of the same colour landscape and locks it.
+- **Repair / Revive**: see §9 and §11.
+- A joker spent on a revive leaves the game; ones spent on disable/repair go to the discard.
+
+## 11. Defeat, revive, win
 
 - Defeat = all of a player's table cards landscape.
-- Winner takes one of the loser's cards onto their own table.
-- Loser may discard a joker to revive: all cards turn upright, joker leaves the game. Otherwise eliminated.
+- The winner takes one of the loser's cards onto their own table.
+- If the loser holds a joker they may revive: all cards upright (locks cleared), joker removed from the game, and they gain a **shield** until the end of their next turn.
+- Without a joker they are eliminated immediately — no revive prompt.
 - Last player standing wins.
 
-## 11. Resource enemy
+## 12. Resource enemy
 
 - Built at setup: `7♠`, `6` (non-spade, ≠8 suit), `8` (non-spade, ≠6 suit), `5 or 9` (remaining suit).
-- Its four numbers are the highest-probability dice totals (5/6/7/8/9), so it activates often; 7♠ is the strongest suit.
-- Challenge by discarding 1. Exchanges repeat until a hit lands (draws repeat). Win → take any 1 of its cards. Lose → nothing at all: no damage, no draw, just the end of the turn.
+- Its numbers are the highest-probability totals (5/6/7/8/9), and 7♠ is the strongest suit.
+- Challenge by discarding 1. Exchanges repeat until the first hit. Win → take any 1 of its cards. Lose → nothing: no damage, no draw, turn ends.
 
-## 12. Invariants
+## 13. Joining a battle
 
-- Card conservation: hands + tables + boss + deck + discard + jokers = 54.
-- Hand ≤ 2; table ≤ 4; only 2–10/J/Q can be placed.
-- Landscape cards stay in the table array with `landscape: true`.
-- One battle at a time (`⚠️ Q8`).
-- A battle ends only on a defeat or a boss hit.
+- Cost: discard 2 (draw phase), only while a battle is halted.
+- Ordinary landscape cards reset; the damage total is redistributed with the remainder to the joiner, then the initiator.
+- Locked cards are untouched. The joiner fights normally afterwards.
 
-## 13. Engine design
+## 14. Invariants
+
+- Card conservation: hands + tables + boss + deck + discard = 54 (revive jokers leave play).
+- Hand ≤ 2; table ≤ 4; only 2–10/J/Q placed.
+- One battle at a time; a battle ends on defeat or a boss hit.
+- `reduce(state, action, actor)` rejects wrong-owner and out-of-turn actions.
+- Pending decisions block everything until their owner resolves them.
+
+## 15. Engine layout (implemented)
 
 ```
-packages/engine/
-  cards.ts    deck model, setup (jokers + 7♥ withheld), deal, draw
-  dice.ts     seeded 2d6 per participant
-  battle.ts   activate(), resolve(), BEATS matrix
-  state.ts    GameState, PlayerState, Battle, Boss
-  actions.ts  Action union (zod)
-  reduce.ts   reduce(state, action) -> { state, events }
+src/
+  types.ts   Card, TableCard, Suit, CardColor, hp(), openCards()
+  rng.ts     counter-based seeded RNG, shuffle
+  cards.ts   buildDeck(), setupMatch(), drawCards()
+  dice.ts    rollTwoDice(), total(), COMBINATIONS
+  battle.ts  BEATS, activatable(), activatedSuits(), resolveExchange()
+  state.ts   GameState, Player, Battle, Pending, createGame(), buildBoss()
+  reduce.ts  reduce(state, action, actor?) + turn loop
+  server/    app.ts (Fastify + Socket.IO), rooms.ts, views.ts, index.ts
+public/      index.html, app.js (no build step)
+test/        deck, battle, reducer, views, rooms, live sockets
 ```
 
 ```ts
-type Suit = 'S' | 'H' | 'D' | 'C';
-type Phase = 'draw' | 'battle' | 'defeat' | 'over';
-
-interface Card { id: string; kind: 'num' | 'face' | 'joker'; value: number | null; suit: Suit | null; landscape: boolean }
-
-interface Battle {
-  id: string;
-  kind: 'player' | 'boss';
-  participants: string[];      // seats; boss battles have the boss pseudo-seat
-  status: 'halted' | 'finished';
-}
-
-type Action =
-  | { t: 'PLACE'; cardId: string }
-  | { t: 'DRAW' }
-  | { t: 'DISCARD_DRAW'; cardId: string }
-  | { t: 'CHALLENGE_PLAYER'; cardId: string; targetSeat: number }
-  | { t: 'CHALLENGE_BOSS'; cardId: string }
-  | { t: 'JOIN_BATTLE'; cardIds: [string, string] }
-  | { t: 'HEAL'; cardId: string; targetId: string }
-  | { t: 'TAKE'; cardId: string | null }
-  | { t: 'REVIVE'; yes: boolean };
+interface Card { id: string; rank: Rank | 'JOKER'; suit: Suit | null;
+                 value: number | null; kind: 'num' | 'face' | 'healOnly' | 'joker';
+                 color: 'red' | 'black' | null }
+interface TableCard { card: Card; landscape: boolean; locked?: boolean }
+interface Player { seat: number; hand: Card[]; table: TableCard[];
+                   eliminated: boolean; jokersUsed: number; shielded: boolean }
+interface Battle { kind: 'player' | 'boss'; participants: number[]; initiator: number;
+                   status: 'halted' | 'finished' }
+type Pending =
+  | { type: 'brace'; seat: number }
+  | { type: 'landscape'; seat: number; count: number; by: number }
+  | { type: 'take'; winner: number; loser: number }
+  | { type: 'bossTake'; seat: number }
+  | { type: 'revive'; seat: number }
 ```
 
-## 14. Acceptance criteria
+## 16. Acceptance criteria
 
-- **AC1** Setup: opening hands contain no joker and no 7♥; the deck afterwards contains both jokers and 7♥.
-- **AC2** Activation: rolling 4+5 activates only the card numbered 9; rolling 1+1 activates only a 2.
-- **AC3** J/Q: a J activates only on 11, a Q only on 12.
-- **AC4** Suit matrix: ♠ beats ♥ and ♦; ♥ beats ♦ and ♣; ♦ beats ♣; ♣ beats ♠.
-- **AC5** One player activates, the other does not → the activating player lands the hit.
-- **AC6** Neither activates → no damage, battle continues.
-- **AC7** Losing an exchange turns exactly 1 card landscape, chosen by its owner.
-- **AC8** All cards landscape → defeat → winner takes 1 card → joker revive or elimination.
-- **AC9** Boss: first hit ends the fight; a win takes 1 boss card; a loss ends the turn with no draw and no damage.
-- **AC10** Join: costs 2 cards, resets landscapes, redistributes the damage total.
-- **AC11** Heal: discard a matching suit → that card turns upright; A/K can only be used this way.
+Covered by 67 tests in `test/`.
 
-## 14b. Protocol (implemented)
+- Setup withholds both jokers and 7♥; deck composition is 4 per rank.
+- Activation is by total; J/Q only on 11/12.
+- Suit matrix resolves every pair exactly once; mutual wins draw.
+- Only one side activates → that side hits; neither → no effect.
+- Defeat → take → revive (only if a joker is held) or elimination.
+- Battle end resets unlocked landscapes and leaves locked ones.
+- Joker strike requires the same colour; locked repair needs a suit match or same-colour joker; free inside a battle, a turn outside.
+- Challenge range is table-card difference ≤ 1; shielded players cannot be challenged.
+- Brace fills or replaces, then the battle starts.
+- Replacing on a full table discards the old card.
+- The log never names hidden cards; views never carry other hands or the deck.
+- Rooms accept 2–8 seats, release seats before the first move, and reattach by guest id.
+
+## 17. Protocol
 
 Socket.IO on the same port as Fastify.
 
 | Event | Dir | Payload |
 |---|---|---|
-| `room:create` | C→S | `{ capacity: 2..6, guestId }` → `{ ok, code, seat }` |
-| `room:join` | C→S | `{ code, guestId }` → `{ ok, seat, state }` (rejoining with the same guestId reattaches the seat) |
-| `action` | C→S | `{ action }` → `{ ok }` or `{ ok: false, error }` |
-| `view` | C→S | → `{ ok, state }` (re-sync after a reconnect) |
+| `room:create` | C→S | `{ capacity: 2..8, guestId, name }` → `{ ok, code, seat }` |
+| `room:join` | C→S | `{ code, guestId, name }` → `{ ok, seat, state }` (same guest reattaches) |
+| `action` | C→S | `{ action }` → `{ ok }` / `{ ok: false, error }` |
+| `view` | C→S | → `{ ok, state }` (re-sync) |
 | `state` | S→C | personalised `GameView` after every accepted action |
 
-`GameView` carries **your hand** (an array) and every other seat's `hand: null` with only a `handCount`, plus `deckCount` and `discardTop` — never the deck. It also carries `pending` and `pendingSeat`, so a client that reconnects mid-decision knows exactly what it owes.
+`GameView` carries your hand (array), every other seat as `hand: null` + `handCount`, `deckCount`, `discardCount`, `pending`/`pendingSeat`, `lastExchange` and `exchanges`. REST: `GET /healthz`, `GET /version`, `GET /rooms/:code`.
 
-REST: `GET /healthz`, `GET /rooms/:code`.
+## 18. Deployment
 
-Actions are validated by the reducer; illegal ones throw and come back as `{ ok: false, error }` without mutating the room. Rooms live in memory in v1; Neon persistence is the next layer.
-
-## 15. Deployment (unchanged)
-
-```
-Browser ──HTTPS──> Vercel (Vite + React SPA)
-   └────WSS──────> Northflank (Node 22 + Fastify + Socket.IO)
-                        └──TCP──> Neon Postgres (pooled)
-```
-
-Events + snapshots in Neon; server owns the RNG and all visibility filtering.
+Single container serving both the UI and the sockets (see README). Rooms live in memory, so one instance and no scale-to-zero; a redeploy drops live games. Static assets are `no-cache`, and the client reloads itself when the server's build tag changes.

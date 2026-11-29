@@ -1,5 +1,5 @@
-import type { Card } from '../types.ts';
-import type { GameState, Pending, TableCard } from '../state.ts';
+import type { Card, TableCard } from '../types.ts';
+import type { GameState, Pending } from '../state.ts';
 
 export interface PlayerView {
   seat: number;
