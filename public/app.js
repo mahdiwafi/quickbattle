@@ -646,6 +646,11 @@ render();
 /** Test hooks: drive a render without a browser. */
 export function __setView(next) {
   view = next;
+  selected = null;
+  replacing = false;
+  healFor = null;
+  jokerMode = null;
+  takeCard = null;
   render();
 }
 export { render };

@@ -24,7 +24,7 @@ Both tabs now see the live game. Hands are private per tab.
 ## Test it
 
 ```bash
-npm test             # 75 tests: deck, battle, reducer, views, rooms, sockets, render
+npm test             # 104 tests: engine, rooms, sockets, render (headless DOM)
 npm run typecheck    # tsc --noEmit
 npm run fuzz         # 60 random games, checks card conservation and limits
 npm run build        # single-file bundle for deployment (dist/index.js)
@@ -42,7 +42,7 @@ src/            pure engine (no I/O)
   reduce.ts     state machine: actions, pendings, exchanges
 src/server/     Fastify + Socket.IO, rooms, per-seat views
 public/         vanilla UI (index.html, app.js, js/dom.js)
-test/           engine, reducer, view, room and socket tests
+test/           engine, reducer, view, room, socket and real-DOM click tests
 ```
 
 ## Put it online
