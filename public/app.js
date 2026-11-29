@@ -113,6 +113,14 @@ function render() {
   }
   $('status').innerHTML = status;
 
+  // ---- whose turn is it: highlight the table and your hand ----
+  const myMove = myTurn() && !view.pending;
+  const myDecision = pendingMine();
+  $('felt').classList.toggle('yourTurn', myMove);
+  $('felt').classList.toggle('decision', myDecision);
+  $('handBar').classList.toggle('yourTurn', myMove);
+  $('handBar').classList.toggle('decision', myDecision);
+
   // ---- seats around the felt ----
   const opps = others();
   const n = opps.length;
@@ -262,7 +270,9 @@ function render() {
   if (!view.pending && myTurn() && !view.battle && view.phase === 'draw') {
     for (const j of self.hand.filter((c) => c.kind === 'joker')) {
       const hits = others().filter((p) =>
-        !p.eliminated && p.table.some((t) => !t.landscape && t.card.color === j.color));
+        !p.eliminated &&
+        p.table.filter((t) => !t.landscape).length >= 2 &&
+        p.table.some((t) => !t.landscape && t.card.color === j.color));
       if (hits.length) {
         buttons.push(`<button data-joker="${j.id}">Joker (${j.color}) — disable a card</button>`);
       }

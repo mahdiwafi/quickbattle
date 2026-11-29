@@ -111,7 +111,12 @@
   .oddsLegend .dot.hit { background: var(--good); }
   .rollHistory .hit { color: #7ee2a8; }
   .rollHistory .miss { color: var(--muted); }
-  .handBar { margin: 8px 6px 0; }
+  .handBar { margin: 8px 6px 0; transition: box-shadow .25s, border-color .25s; }
+  .handBar.yourTurn { border-color: var(--good); box-shadow: 0 0 0 2px rgba(63,185,80,.35); }
+  .handBar.decision { border-color: var(--bad); box-shadow: 0 0 0 2px rgba(248,81,73,.4); }
+  .felt { transition: box-shadow .25s; }
+  .felt.yourTurn { box-shadow: inset 0 0 60px rgba(63,185,80,.25), 0 0 0 3px var(--good), 0 10px 30px rgba(0,0,0,.35); }
+  .felt.decision { box-shadow: inset 0 0 60px rgba(248,81,73,.18), 0 0 0 3px var(--bad), 0 10px 30px rgba(0,0,0,.35); }
   .handBar .card { width: 64px; height: 90px; }
   @media (max-width: 900px) {
     main { grid-template-columns: 1fr; }
@@ -166,7 +171,7 @@
         <div class="row" id="myTable" style="justify-content:center"></div>
       </div>
     </div>
-    <section class="handBar">
+    <section class="handBar" id="handBar">
       <h2>Your hand <span class="pill" id="handCount"></span></h2>
       <div class="row" id="myHand" style="justify-content:center; gap:10px"></div>
     </section>

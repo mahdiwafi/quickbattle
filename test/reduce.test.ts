@@ -409,7 +409,7 @@ test('a joker disables a card of its own colour and locks it', () => {
 test('a joker cannot touch the other colour', () => {
   const g = createGame('joker-2', 2);
   hand(g.players[0], ['JOKER_RED', 'S2']);
-  table(g.players[1], ['S7']);
+  table(g.players[1], ['S7', 'C4']);
   assert.throws(
     () => play(g, { t: 'JOKER_STRIKE', jokerId: 'JOKER_RED', targetSeat: 1, targetId: 'S7' }),
     /colour/,
@@ -467,4 +467,17 @@ test('a locked card can be repaired instantly during a battle', () => {
   assert.equal(after.players[0].table[0].landscape, false);
   assert.equal(after.players[0].table[0].locked, false);
   assert.equal(after.turn, turnBefore, 'no turn spent inside a battle');
+});
+
+test('a joker cannot strike a player with only one card standing', () => {
+  const g = createGame('joker-weak', 2);
+  hand(g.players[0], ['JOKER_RED', 'S2']);
+  table(g.players[1], ['H9']);
+  assert.throws(
+    () => play(g, { t: 'JOKER_STRIKE', jokerId: 'JOKER_RED', targetSeat: 1, targetId: 'H9' }),
+    /only one card/,
+  );
+  table(g.players[1], ['H9', 'D4']);
+  const s = play(g, { t: 'JOKER_STRIKE', jokerId: 'JOKER_RED', targetSeat: 1, targetId: 'H9' });
+  assert.equal(s.players[1].table.find((t) => t.card.id === 'H9')!.landscape, true);
 });

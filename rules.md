@@ -83,7 +83,7 @@ Discard any card whose suit matches one of your landscape cards; that card turns
 
 There are **2 Jokers** — one red, one black. A Joker can be used once, in one of three ways:
 
-- **Disable** (draw-phase action) — discard it to turn one opponent's upright card of the **same colour** landscape. That card becomes **locked**.
+- **Disable** (draw-phase action) — discard it to turn one opponent's upright card of the **same colour** landscape. That card becomes **locked**. You cannot use it on a player who has only **one** card still standing.
 - **Repair** — spend a matching-colour Joker to unlock one of your own locked cards.
 - **Revive** — see Defeat.
 

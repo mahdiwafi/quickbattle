@@ -58,7 +58,7 @@ One phase per turn:
 | `CHALLENGE_PLAYER` | draw | 1 card | starts a battle, then the target braces |
 | `CHALLENGE_BOSS` | draw | 1 card | fights the enemy to the first hit |
 | `JOIN_BATTLE` | draw | 2 cards | enters the live battle (§13) |
-| `JOKER_STRIKE` | draw | 1 joker | disables a same-colour card |
+| `JOKER_STRIKE` | draw | 1 joker | disables a same-colour card; the target must have ≥ 2 upright cards |
 | `BRACE` / `DONE_BRACING` | pending | — | place/replace, then start the battle |
 | `EXCHANGE` | battle | — | one exchange vs a chosen participant |
 | `HEAL` | any | 1 card | repairs a landscape card (§9) |
@@ -128,7 +128,7 @@ CHALLENGE_PLAYER → BRACE* → DONE_BRACING → two EXCHANGEs (on participants'
 ## 10. Jokers
 
 - Two per game (red, black).
-- **Disable**: draw-phase action; turns an opponent's upright card of the same colour landscape and locks it.
+- **Disable**: draw-phase action; turns an opponent's upright card of the same colour landscape and locks it. Refused against a player with only one upright card left.
 - **Repair / Revive**: see §9 and §11.
 - A joker spent on a revive leaves the game; ones spent on disable/repair go to the discard.
 

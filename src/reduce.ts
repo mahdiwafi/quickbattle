@@ -381,6 +381,9 @@ function apply(s: GameState, action: Action, actor?: number): void {
       if (!target || target.seat === player.seat || target.eliminated) throw new Error('invalid target');
       const card = target.table.find((t) => t.card.id === action.targetId && !t.landscape);
       if (!card) throw new Error('invalid card');
+      if (target.table.filter((t) => !t.landscape).length < 2) {
+        throw new Error('cannot strike a player who has only one card standing');
+      }
       if (joker.color == null || joker.color !== card.card.color) {
         throw new Error('a joker only disables cards of its own colour');
       }
