@@ -24,7 +24,7 @@ Both tabs now see the live game. Hands are private per tab.
 ## Test it
 
 ```bash
-npm test             # 67 tests: deck, battle, reducer, views, rooms, live sockets
+npm test             # 75 tests: deck, battle, reducer, views, rooms, sockets, render
 npm run typecheck    # tsc --noEmit
 npm run fuzz         # 60 random games, checks card conservation and limits
 ```
@@ -34,11 +34,13 @@ npm run fuzz         # 60 random games, checks card conservation and limits
 ```
 tools/fuzz.ts   random-play driver used for invariant checks
 src/            pure engine (no I/O)
-  cards.ts rng.ts dice.ts battle.ts types.ts
-  state.ts      createGame, boss construction
-  reduce.ts     every action + turn loop
+  types.ts rng.ts cards.ts dice.ts battle.ts state.ts
+  actions.ts    Action union
+  effects.ts    small state mutators
+  turn.ts       turn order, battle halting, reset
+  reduce.ts     state machine: actions, pendings, exchanges
 src/server/     Fastify + Socket.IO, rooms, per-seat views
-public/         vanilla UI (index.html, app.js)
+public/         vanilla UI (index.html, app.js, js/dom.js)
 test/           engine, reducer, view, room and socket tests
 ```
 

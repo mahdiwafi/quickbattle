@@ -1,3 +1,5 @@
+import { $, SUIT, DIE, rnd, esc, cardHTML, logClass } from './js/dom.js';
+
 const socket = io();
 let view = null;
 let roomCode = null;
@@ -10,14 +12,6 @@ let healFor = null;
 let jokerMode = null;
 let takeCard = null;
 let diceTimer = null;
-
-const $ = (id) => document.getElementById(id);
-const SUIT = { S: '♠', H: '♥', D: '♦', C: '♣' };
-const RED = new Set(['H', 'D']);
-const DIE = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
-const rnd = () => 1 + Math.floor(Math.random() * 6);
-const esc = (s) =>
-  String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 function guestId() {
   // sessionStorage is per-tab: two tabs are two players, a refresh keeps the seat.
@@ -44,17 +38,6 @@ function toast(msg) {
 }
 
 const emit = (event, payload) => new Promise((resolve) => socket.emit(event, payload, resolve));
-
-function cardHTML(card, opts = {}) {
-  const { landscape = false, clickable = false, sel = false, healable = false, locked = false, size = '' } = opts;
-  const red = (card.suit && RED.has(card.suit)) || card.color === 'red' ? ' red' : '';
-  const rank = card.kind === 'joker' ? '★' : card.rank;
-  const suit = card.suit ? SUIT[card.suit] : '';
-  const cls = ['card', red, size, clickable ? 'clickable' : '', landscape ? 'landscape' : '',
-               sel ? 'selected' : '', healable ? 'healable' : '', locked ? 'locked' : ''].filter(Boolean).join(' ');
-  const lock = locked ? '<span class="lockBadge">🔒</span>' : '';
-  return `<div class="${cls}" data-card="${card.id}">${lock}<span class="rank">${rank}</span><span class="suit">${suit}</span></div>`;
-}
 
 const mySeat = () => view.seat;
 const me = () => view.players[view.seat];
@@ -464,14 +447,6 @@ function humaniseLog(line) {
   return line.replace(/seat (\d+)/g, (_, n) => esc(nameOf(Number(n))));
 }
 
-function logClass(line) {
-  if (/defeated|eliminated|landscape/.test(line)) return 'bad';
-  if (/revives|heals/.test(line)) return 'good';
-  if (/challenges|joins the battle|braces/.test(line)) return 'info';
-  if (/battle finished/.test(line)) return 'note';
-  return '';
-}
-
 const ODDS = { 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 7: 6, 8: 5, 9: 4, 10: 3, 11: 2, 12: 1 };
 
 function renderOdds() {
@@ -631,3 +606,10 @@ $('join').onclick = async () => {
 };
 
 render();
+
+/** Test hooks: drive a render without a browser. */
+export function __setView(next) {
+  view = next;
+  render();
+}
+export { render };

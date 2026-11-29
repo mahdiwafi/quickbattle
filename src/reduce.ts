@@ -1,29 +1,20 @@
 import type { Card, TableCard } from './types.ts';
 import { hp } from './types.ts';
-import { drawCards } from './cards.ts';
 import { rollTwoDice, total } from './dice.ts';
 import { activatable, resolveExchange } from './battle.ts';
 import { rngFn } from './rng.ts';
-import type { Battle, GameState, Pending, Player } from './state.ts';
+import type { GameState, Player } from './state.ts';
+import { type Action, EXCHANGES_PER_TURN } from './actions.ts';
+import {
+  alive, drawIntoHand, giveCard, log, queue, removeFromHand,
+} from './effects.ts';
+import { advanceTurn, maybeFinish } from './turn.ts';
 
-export const EXCHANGES_PER_TURN = 2;
+export type { Action } from './actions.ts';
+export { EXCHANGES_PER_TURN } from './actions.ts';
+
+
 const MAX_BOSS_EXCHANGES = 1000;
-
-export type Action =
-  | { t: 'PLACE'; cardId: string; replaceId?: string }
-  | { t: 'DRAW' }
-  | { t: 'DISCARD_DRAW'; cardId: string }
-  | { t: 'CHALLENGE_PLAYER'; cardId: string; target: number }
-  | { t: 'CHALLENGE_BOSS'; cardId: string }
-  | { t: 'JOIN_BATTLE'; cardIds: [string, string] }
-  | { t: 'EXCHANGE'; target: number }
-  | { t: 'JOKER_STRIKE'; jokerId: string; targetSeat: number; targetId: string }
-  | { t: 'BRACE'; cardId: string; replaceId?: string }
-  | { t: 'DONE_BRACING' }
-  | { t: 'CHOOSE_LANDSCAPE'; cardId: string }
-  | { t: 'TAKE'; cardId: string | null; replaceId?: string }
-  | { t: 'REVIVE'; yes: boolean }
-  | { t: 'HEAL'; cardId: string; targetId: string };
 
 export function reduce(state: GameState, action: Action, actor?: number): GameState {
   const s = structuredClone(state);
@@ -37,98 +28,8 @@ function pendingOwner(p: { type: string; seat?: number; winner?: number }): numb
 
 // ---------------------------------------------------------------- helpers
 
-function log(s: GameState, text: string): void {
-  s.log.push({ turn: s.turnCount, round: s.round, actor: s.turn, text });
-  if (s.log.length > 400) s.log.shift();
-}
-
 function current(s: GameState): Player {
   return s.players[s.turn];
-}
-
-function alive(s: GameState): Player[] {
-  return s.players.filter((p) => !p.eliminated);
-}
-
-function removeFromHand(player: Player, cardId: string): Card {
-  const i = player.hand.findIndex((c) => c.id === cardId);
-  if (i < 0) throw new Error(`card ${cardId} not in hand`);
-  return player.hand.splice(i, 1)[0];
-}
-
-function drawIntoHand(s: GameState, player: Player): Card | null {
-  const card = drawOne(s);
-  if (card) player.hand.push(card);
-  return card;
-}
-
-function drawOne(s: GameState): Card | null {
-  const res = drawCards(s.deck, s.discard, 1, rngFn(s.rng));
-  s.deck = res.drawPile;
-  s.discard = res.discard;
-  return res.drawn[0] ?? null;
-}
-
-function giveCard(s: GameState, player: Player, card: Card, replaceId?: string): void {
-  if (replaceId) {
-    const i = player.table.findIndex((t) => t.card.id === replaceId);
-    if (i < 0) throw new Error('invalid replacement');
-    const [removed] = player.table.splice(i, 1);
-    s.discard.push(removed.card);
-    player.table.push({ card, landscape: false, locked: false });
-    return;
-  }
-  if (player.table.length < 4) {
-    player.table.push({ card, landscape: false, locked: false });
-  } else if (player.hand.length < 2) {
-    player.hand.push(card);
-  } else {
-    s.discard.push(card);
-  }
-}
-
-function advanceTurn(s: GameState): void {
-  const previous = s.turn;
-  if (s.players[s.turn]) s.players[s.turn].shielded = false;
-  if (alive(s).length <= 1) {
-    s.phase = 'over';
-    s.winner = alive(s)[0]?.seat ?? null;
-    return;
-  }
-  let next = s.turn;
-  for (let i = 1; i <= s.players.length; i++) {
-    const seat = (s.turn + i) % s.players.length;
-    if (!s.players[seat].eliminated) {
-      next = seat;
-      break;
-    }
-  }
-  s.turnCount += 1;
-  if (next <= previous) s.round += 1;
-  s.turn = next;
-  const inBattle =
-    s.battle?.status === 'halted' && s.battle.participants.includes(s.turn);
-  s.phase = inBattle ? 'battle' : 'draw';
-  s.exchangesLeft = inBattle ? EXCHANGES_PER_TURN : 0;
-}
-
-function queue(s: GameState, p: Pending): void {
-  s.pending.push(p);
-}
-
-function maybeFinish(s: GameState): void {
-  if (s.pending.length > 0) return;
-  if (s.battle?.status === 'finished') {
-    for (const seat of s.battle.participants) {
-      for (const t of s.players[seat].table) if (!t.locked) t.landscape = false;
-    }
-    log(s, `battle finished; all cards upright`);
-    s.battle = null;
-    advanceTurn(s);
-    return;
-  }
-  if (s.phase === 'battle' && s.exchangesLeft > 0) return; // same player keeps going
-  advanceTurn(s);
 }
 
 // ---------------------------------------------------------------- pending

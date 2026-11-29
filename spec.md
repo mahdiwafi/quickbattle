@@ -164,16 +164,21 @@ CHALLENGE_PLAYER → BRACE* → DONE_BRACING → two EXCHANGEs (on participants'
 
 ```
 src/
-  types.ts   Card, TableCard, Suit, CardColor, hp(), openCards()
-  rng.ts     counter-based seeded RNG, shuffle
-  cards.ts   buildDeck(), setupMatch(), drawCards()
-  dice.ts    rollTwoDice(), total(), COMBINATIONS
-  battle.ts  BEATS, activatable(), activatedSuits(), resolveExchange()
-  state.ts   GameState, Player, Battle, Pending, createGame(), buildBoss()
-  reduce.ts  reduce(state, action, actor?) + turn loop
-  server/    app.ts (Fastify + Socket.IO), rooms.ts, views.ts, index.ts
-public/      index.html, app.js (no build step)
-test/        deck, battle, reducer, views, rooms, live sockets
+  types.ts    Card, TableCard, Suit, CardColor, hp(), openCards()
+  rng.ts      counter-based seeded RNG, shuffle
+  cards.ts    buildDeck(), setupMatch(), drawCards()
+  dice.ts     rollTwoDice(), total(), COMBINATIONS
+  battle.ts   BEATS, activatable(), activatedSuits(), resolveExchange()
+  state.ts    GameState, Player, Battle, Pending, createGame(), buildBoss()
+  actions.ts  the Action union + EXCHANGES_PER_TURN
+  effects.ts  small mutators: log, draw, giveCard, queue, removeFromHand
+  turn.ts     advanceTurn, maybeFinish (battle halting + reset)
+  reduce.ts   apply / applyPending / exchanges / boss / join / heal
+  server/     app.ts (Fastify + Socket.IO), rooms.ts, views.ts, index.ts
+public/
+  app.js      session state, rendering, handlers, bootstrap
+  js/dom.js   pure DOM + card primitives ($, esc, cardHTML, dice glyphs)
+test/         75 tests incl. a headless render smoke test
 ```
 
 ```ts

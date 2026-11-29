@@ -1,0 +1,68 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+/* --- a DOM small enough for app.js, big enough to render one frame --- */
+function fakeEl() {
+  const el: Record<string, unknown> = {
+    innerHTML: '', textContent: '', value: '', style: {}, dataset: {},
+    classList: { toggle() {}, add() {}, remove() {} },
+    querySelectorAll: () => [],
+    querySelector: () => null,
+    onclick: null, onchange: null, ondragover: null, ondrop: null, ondragstart: null,
+    draggable: false, scrollTop: 0, scrollHeight: 0,
+  };
+  return el;
+}
+const elements = new Map<string, any>();
+const g = globalThis as any;
+g.document = {
+  getElementById(id: string) {
+    if (!elements.has(id)) elements.set(id, fakeEl());
+    return elements.get(id);
+  },
+  querySelectorAll: () => [],
+};
+g.sessionStorage = { getItem: () => null, setItem: () => {} };
+g.io = () => ({ on: () => {}, emit: () => {} });
+g.fetch = async () => ({ json: async () => ({ build: 'test' }) });
+g.setInterval = () => 0;
+g.clearInterval = () => {};
+g.location = { reload: () => {} };
+
+const app = await import('../public/app.js');
+const { createGame } = await import('../src/state.ts');
+const { viewFor } = await import('../src/server/views.ts');
+const { reduce } = await import('../src/reduce.ts');
+const { buildDeck } = await import('../src/cards.ts');
+
+const deck = buildDeck();
+const card = (id: string) => deck.find((c) => c.id === id)!;
+
+test('renders a fresh game without throwing', () => {
+  const state = createGame('client-test', 3);
+  app.__setView(viewFor(state, 0, ['Ana', 'Ben', 'Cleo']));
+  assert.match(String(elements.get('status').innerHTML), /your turn|turn/i);
+  assert.match(String(elements.get('youName').innerHTML), /Ana/);
+  assert.ok(String(elements.get('odds').innerHTML).includes('7'));
+});
+
+test('renders a battle, a pending decision and a log', () => {
+  let state = createGame('client-test-2', 2);
+  state.players[0].hand = [card('S2'), card('H3')];
+  state = reduce(state, { t: 'CHALLENGE_PLAYER', cardId: 'S2', target: 1 }, 0);
+  app.__setView(viewFor(state, 1, ['Ana', 'Ben']));
+  assert.match(String(elements.get('prompt').innerHTML), /challenged|place|done/i);
+  assert.ok(String(elements.get('log').innerHTML).includes('Ana'));
+
+  const done = reduce(state, { t: 'DONE_BRACING' }, 1);
+  app.__setView(viewFor(done, 1, ['Ana', 'Ben']));
+  assert.match(String(elements.get('status').innerHTML), /battle/i);
+});
+
+test('renders an ended game', () => {
+  const state = createGame('client-test-3', 2);
+  state.phase = 'over';
+  state.winner = 0;
+  app.__setView(viewFor(state, 0, ['Ana', 'Ben']));
+  assert.match(String(elements.get('status').innerHTML), /win|lost|wins/i);
+});
