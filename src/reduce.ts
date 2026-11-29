@@ -289,8 +289,8 @@ function apply(s: GameState, action: Action): void {
       const target = s.players[action.target];
       if (!target || target.seat === player.seat || target.eliminated) throw new Error('invalid target');
       if (target.shielded) throw new Error('that player is protected after a revive');
-      const cards = (p: Player) => p.hand.length + p.table.length;
-      if (Math.abs(cards(player) - cards(target)) > 1) {
+      const tableCards = (p: Player) => p.table.length;
+      if (Math.abs(tableCards(player) - tableCards(target)) > 1) {
         throw new Error('card difference must be at most 1');
       }
       const card = removeFromHand(player, action.cardId);

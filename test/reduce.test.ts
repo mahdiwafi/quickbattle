@@ -269,17 +269,34 @@ test('placing onto a full table without a replacement is rejected', () => {
   assert.throws(() => play(g, { t: 'PLACE', cardId: 'S2' }), /choose a card to replace/);
 });
 
-test('a challenge needs the card difference to be at most 1', () => {
+test('a challenge needs the table-card difference to be at most 1', () => {
   const g = createGame('range', 2);
   hand(g.players[0], ['S2', 'H3']);
-  table(g.players[1], ['D4', 'C5', 'H6']); // 3 table + 2 hand = 5 vs 2
+  hand(g.players[1], ['D4', 'C5']);
+  table(g.players[0], ['S7', 'H8', 'D9']); // 3 table cards
+  table(g.players[1], []); // 0 -> difference 3
   assert.throws(
     () => play(g, { t: 'CHALLENGE_PLAYER', cardId: 'S2', target: 1 }),
     /card difference/,
   );
 
-  table(g.players[1], ['D4', 'C5', 'H6']);
-  table(g.players[0], ['D7', 'C8']); // 2 + 2 = 4 vs 5 -> allowed
+  table(g.players[1], ['C6']); // 1 -> difference 2
+  assert.throws(
+    () => play(g, { t: 'CHALLENGE_PLAYER', cardId: 'S2', target: 1 }),
+    /card difference/,
+  );
+
+  table(g.players[1], ['C6', 'H4']); // 2 -> difference 1, legal
+  const ok = play(g, { t: 'CHALLENGE_PLAYER', cardId: 'S2', target: 1 });
+  assert.equal(ok.battle?.kind, 'player');
+});
+
+test('hand size does not affect the challenge range', () => {
+  const g = createGame('range-hand', 2);
+  hand(g.players[0], ['S2', 'H3']); // 2 in hand
+  hand(g.players[1], ['D4', 'C5']); // 2 in hand
+  table(g.players[0], []);
+  table(g.players[1], []);
   const ok = play(g, { t: 'CHALLENGE_PLAYER', cardId: 'S2', target: 1 });
   assert.equal(ok.battle?.kind, 'player');
 });

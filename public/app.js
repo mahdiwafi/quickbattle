@@ -190,7 +190,7 @@ function render() {
   // actions
   const held = self.hand.find((c) => c.id === selected);
   const placeable = !!held && (held.kind === 'num' || held.kind === 'face');
-  const count = (p) => p.table.length + p.handCount;
+  const count = (p) => p.table.length;
   const eligible = others().filter(
     (p) => !p.eliminated && !p.shielded && Math.abs(count(self) - count(p)) <= 1,
   );

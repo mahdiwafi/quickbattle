@@ -27,7 +27,7 @@
 1. **Place 1 card** on your table, then draw 1. If your table is already full, the new card **replaces** one of your table cards — the replaced card goes to the discard pile.
 2. **Draw 1** — only if your hand has fewer than 2 cards.
 3. **Discard 1, draw 1.**
-4. **Challenge a player** — discard 1. You may only challenge someone whose **card total** (hand + table) is within **1** of yours.
+4. **Challenge a player** — discard 1. You may only challenge someone whose **number of table cards** is within **1** of yours.
 5. **Challenge the resource enemy** — discard 1.
 6. **Join a battle** — discard 2.
 
