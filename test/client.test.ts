@@ -23,7 +23,7 @@ g.document = {
   querySelectorAll: () => [],
 };
 g.sessionStorage = { getItem: () => null, setItem: () => {} };
-g.io = () => ({ on: () => {}, emit: () => {} });
+g.io = () => ({ connected: true, on: () => {}, emit: () => {} });
 g.fetch = async () => ({ json: async () => ({ build: 'test' }) });
 g.setInterval = () => 0;
 g.clearInterval = () => {};

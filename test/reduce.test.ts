@@ -722,3 +722,30 @@ test('a non-integer player count is refused', () => {
   assert.throws(() => createGame('count', 2.5), /whole number/);
   assert.throws(() => createGame('count', Number.NaN), /whole number/);
 });
+
+test('A and K heal like any other card (they just cannot be placed)', () => {
+  const g = createGame('ak-heal', 2);
+  hand(g.players[0], ['SA', 'H3']);
+  g.players[0].table = [{ card: card('S9'), landscape: true }];
+  g.battle = { kind: 'player', participants: [0, 1], initiator: 0, status: 'halted' };
+  const s = reduce(g, { t: 'HEAL', cardId: 'SA', targetId: 'S9' }, 0);
+  assert.equal(s.players[0].table[0].landscape, false);
+  assert.equal(s.players[0].hand.some((c) => c.id === 'SA'), false);
+});
+
+test('the challenge range counts landscape cards too', () => {
+  const g = createGame('range-landscape', 2);
+  hand(g.players[0], ['S2', 'H3']);
+  hand(g.players[1], ['D4', 'C5']);
+  table(g.players[0], ['D7', 'C8']);
+  g.players[0].table[0].landscape = true; // still two table cards
+  table(g.players[1], ['H9', 'S10', 'C6']); // three
+  const ok = play(g, { t: 'CHALLENGE_PLAYER', cardId: 'S2', target: 1 });
+  assert.equal(ok.battle?.kind, 'player');
+
+  table(g.players[1], ['H9', 'S10', 'C6', 'D3']); // four -> difference 2
+  assert.throws(
+    () => play(g, { t: 'CHALLENGE_PLAYER', cardId: 'S2', target: 1 }),
+    /card difference/,
+  );
+});

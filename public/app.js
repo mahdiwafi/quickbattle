@@ -54,6 +54,10 @@ const nameOf = (seat) => {
 };
 
 async function act(action) {
+  if (socket.connected === false) {
+    toast('reconnecting — try again in a moment');
+    return;
+  }
   const res = await emit('action', { action });
   if (!res?.ok) toast(res?.error ?? 'action failed');
 }

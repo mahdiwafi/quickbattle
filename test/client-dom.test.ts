@@ -10,6 +10,7 @@ const { document, window } = parseHTML(html);
 
 const events: { ev: string; payload: any }[] = [];
 const socketStub: any = {
+  connected: true,
   handlers: {} as Record<string, ((...a: any[]) => void)[]>,
   on(ev: string, fn: (...a: any[]) => void) {
     (this.handlers[ev] ||= []).push(fn);
